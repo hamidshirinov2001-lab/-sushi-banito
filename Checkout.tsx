@@ -1,0 +1,216 @@
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useCart } from '@/store/cart';
+import { useCatalog } from '@/store/catalog';
+import { useUI } from '@/store/ui';
+import { useCartView } from '@/lib/useCartView';
+import { useT } from '@/i18n';
+import { money, normalizePhone, cx } from '@/lib/format';
+import { flattenForOrder } from '@/lib/pricing';
+import { buildOrderMessage, whatsappUrl } from '@/lib/whatsapp';
+import { getSupabase } from '@/lib/supabase';
+import { siteConfig } from '@/data/site';
+import { EmptyBox } from '@/components/ui/bits';
+import { PromoInput } from '@/components/ui/PromoInput';
+import { Row } from '@/components/ui/CartDrawer';
+import type { CheckoutForm } from '@/lib/types';
+
+const FORM_KEY = 'banito-checkout-form';
+
+export function Checkout() {
+  const t = useT();
+  const router = useRouter();
+  const { views, totals, zone, lines, promo } = useCartView();
+  const zones = useCatalog((s) => s.zones);
+  const branches = useCatalog((s) => s.branches);
+  const { zoneId, setZone, branchId, setBranch, clear } = useCart();
+  const setLastOrder = useUI((s) => s.setLastOrder);
+  const [mounted, setMounted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<keyof CheckoutForm, string>>>({});
+  const [form, setForm] = useState<CheckoutForm>({ name: '', phone: '', address: '', apartment: '', zoneId: '', branchId: '', notes: '' });
+
+  useEffect(() => {
+    setMounted(true);
+    try {
+      const saved = JSON.parse(localStorage.getItem(FORM_KEY) || 'null');
+      if (saved) setForm((f) => ({ ...f, name: saved.name ?? '', phone: saved.phone ?? '', address: saved.address ?? '', apartment: saved.apartment ?? '' }));
+    } catch {}
+  }, []);
+  useEffect(() => {
+    if (!branchId) {
+      const first = branches.find((b) => b.available);
+      if (first) setBranch(first.id);
+    }
+  }, [branchId, branches, setBranch]);
+
+  const set = (k: keyof CheckoutForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setErrors((er) => ({ ...er, [k]: undefined }));
+  };
+
+  const branch = branches.find((b) => b.id === branchId) ?? null;
+  const belowMin = siteConfig.minOrder > 0 && totals.subtotal < siteConfig.minOrder;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const er: typeof errors = {};
+    if (form.name.trim().length < 2) er.name = t.checkout.required;
+    const phone = normalizePhone(form.phone);
+    if (!phone) er.phone = t.checkout.phoneBad;
+    if (form.address.trim().length < 4) er.address = t.checkout.required;
+    if (!zoneId) er.zoneId = t.checkout.required;
+    if (!branchId) er.branchId = t.checkout.required;
+    setErrors(er);
+    if (Object.keys(er).length || !phone) return;
+
+    // open the WhatsApp window synchronously (avoids popup blockers), fill its URL after saving
+    const win = window.open('', '_blank');
+    setBusy(true);
+    let orderNumber: number | null = null;
+    let saved = false;
+    let finalTotals = totals;
+    const sb = getSupabase();
+    if (sb) {
+      const { data, error: rpcError } = await sb.rpc('place_order', {
+        payload: {
+          name: form.name.trim(),
+          phone,
+          address: form.address.trim(),
+          apartment: form.apartment.trim(),
+          zone_id: zoneId,
+          branch_id: branchId,
+          notes: form.notes.trim(),
+          promo_code: promo?.code ?? null,
+          items: flattenForOrder(lines),
+          channel: 'whatsapp',
+        },
+      });
+      if (rpcError) {
+        setBusy(false);
+        win?.close();
+        setError(`Sifariş sistemdə qeydə alınmadı (${rpcError.message}). Yenidən cəhd edin və ya bizə zəng edin: ${siteConfig.phoneDisplay}`);
+        return;
+      }
+      orderNumber = data.order_number;
+      saved = true;
+      finalTotals = { ...totals, subtotal: Number(data.subtotal), discount: Number(data.discount), delivery: Number(data.delivery_fee), total: Number(data.total), pieces: data.pieces };
+    }
+
+    const message = buildOrderMessage({ form, phone, zone, branch, lines: views, totals: finalTotals, promoCode: promo?.code, orderNumber });
+    const url = whatsappUrl(message, branch?.whatsapp || undefined);
+    try {
+      localStorage.setItem(FORM_KEY, JSON.stringify({ name: form.name, phone: form.phone, address: form.address, apartment: form.apartment }));
+    } catch {}
+    setLastOrder({ message, url, orderNumber, saved });
+    if (win) win.location.href = url;
+    clear();
+    router.push('/success');
+  };
+
+  if (!mounted) return <div className="container-x pt-32"><div className="shimmer h-96 rounded-3xl" /></div>;
+  if (!views.length)
+    return (
+      <div className="container-x pt-32">
+        <EmptyBox title={t.cart.empty} sub={t.cart.emptySub}>
+          <Link href="/menu" className="btn-primary mt-6">{t.nav.menu}</Link>
+        </EmptyBox>
+      </div>
+    );
+
+  const Err = ({ k }: { k: keyof CheckoutForm }) => (errors[k] ? <p className="mt-1 text-xs text-shu">{errors[k]}</p> : null);
+
+  return (
+    <div className="container-x pb-32 pt-28 md:pt-36">
+      <p className="eyebrow mb-3">Checkout</p>
+      <h1 className="h-display mb-10 text-4xl md:text-6xl">{t.checkout.title}</h1>
+      <form onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_420px]">
+        <div className="space-y-6">
+          <section className="card grid gap-4 p-6 md:grid-cols-2 md:p-8">
+            <div>
+              <label className="label" htmlFor="name">{t.checkout.name} *</label>
+              <input id="name" className="input" autoComplete="name" value={form.name} onChange={set('name')} />
+              <Err k="name" />
+            </div>
+            <div>
+              <label className="label" htmlFor="phone">{t.checkout.phone} *</label>
+              <input id="phone" className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="+994 50 000 00 00" value={form.phone} onChange={set('phone')} />
+              <Err k="phone" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="label" htmlFor="address">{t.checkout.address} *</label>
+              <input id="address" className="input" autoComplete="street-address" placeholder="Küçə, ev" value={form.address} onChange={set('address')} />
+              <Err k="address" />
+            </div>
+            <div>
+              <label className="label" htmlFor="apt">{t.checkout.apartment}</label>
+              <input id="apt" className="input" placeholder="Bina 5, mənzil 12, mərtəbə 3" value={form.apartment} onChange={set('apartment')} />
+            </div>
+            <div>
+              <label className="label" htmlFor="zone">{t.checkout.zone} *</label>
+              <select id="zone" className="input" value={zoneId} onChange={(e) => { setZone(e.target.value); setErrors((er) => ({ ...er, zoneId: undefined })); }}>
+                <option value="">{t.checkout.zonePick}</option>
+                {zones.map((z) => (
+                  <option key={z.id} value={z.id}>{z.name} — {z.fee === 0 ? t.common.free : money(z.fee)}</option>
+                ))}
+              </select>
+              <Err k="zoneId" />
+            </div>
+            <div className="md:col-span-2">
+              <label className="label" htmlFor="notes">{t.checkout.notes}</label>
+              <textarea id="notes" rows={3} className="input resize-none" placeholder="Domofon kodu, əlavə istəklər…" value={form.notes} onChange={set('notes')} />
+            </div>
+          </section>
+
+          <section className="card p-6 md:p-8">
+            <p className="label">{t.checkout.branch} *</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {branches.map((b) => (
+                <button type="button" key={b.id} disabled={!b.available} onClick={() => setBranch(b.id)} className={cx('rounded-2xl border p-4 text-left transition disabled:opacity-40', branchId === b.id ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
+                  <p className="font-medium">{b.name.replace('Sushi Banito – ', '')}</p>
+                  <p className="mt-1 text-xs text-ivory-400">{b.hours}</p>
+                  {!b.available && <p className="mt-1 text-xs text-shu">Müvəqqəti bağlıdır</p>}
+                </button>
+              ))}
+            </div>
+            <Err k="branchId" />
+          </section>
+        </div>
+
+        <aside className="card h-fit space-y-4 p-6 lg:sticky lg:top-28">
+          <p className="font-display text-2xl">{t.builder.summary}</p>
+          <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
+            {views.map((v) => (
+              <li key={v.key} className="flex justify-between gap-3">
+                <span className="text-ivory-200">{v.title} × {v.qty} <span className="text-ivory-400">({v.pieces * v.qty} {t.common.pcs})</span></span>
+                <span>{money(v.total)}</span>
+              </li>
+            ))}
+          </ul>
+          <PromoInput />
+          <div className="space-y-1.5 text-sm">
+            <Row label={t.builder.totalPieces} value={String(totals.pieces)} />
+            <Row label={t.common.subtotal} value={money(totals.subtotal)} />
+            {totals.discount > 0 && <Row label={t.common.discount} value={`−${money(totals.discount)}`} accent />}
+            <Row label={t.common.delivery} value={zone ? (zone.fee === 0 ? t.common.free : money(zone.fee)) : '—'} />
+          </div>
+          <div className="hairline" />
+          <div className="flex items-baseline justify-between">
+            <span>{t.common.total}</span>
+            <span className="font-display text-4xl text-sushi">{money(totals.total)}</span>
+          </div>
+          {belowMin && <p className="text-xs text-shu">Minimum sifariş: {money(siteConfig.minOrder)}</p>}
+          {error && <p className="rounded-xl bg-shu/15 p-3 text-sm text-ivory">{error}</p>}
+          <button type="submit" disabled={busy || belowMin} className="btn w-full bg-[#25D366] !py-4 text-base text-ink hover:bg-[#2ee077]">
+            {busy ? t.checkout.sending : t.checkout.submit}
+          </button>
+          <p className="text-center text-xs text-ivory-400">{getSupabase() ? 'Sifariş sistemdə qeydə alınacaq və WhatsApp ilə göndəriləcək.' : t.checkout.noDb}</p>
+        </aside>
+      </form>
+    </div>
+  );
+}

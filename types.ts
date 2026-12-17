@@ -1,0 +1,117 @@
+// Central domain types for Sushi Banito
+
+export type CategoryId =
+  | 'sets'
+  | 'philadelphia'
+  | 'california'
+  | 'cheese'
+  | 'maki'
+  | 'hot'
+  | 'tempura'
+  | 'special'
+  | 'burgers'
+  | 'drinks'
+  | 'extras';
+
+/** Visual model used by the procedural 3D engine and generated thumbnails */
+export type VisualKind =
+  | 'philadelphia'
+  | 'california'
+  | 'cheese'
+  | 'maki'
+  | 'hot-crab'
+  | 'hot-chicken'
+  | 'hot-salmon'
+  | 'tempura-shrimp'
+  | 'dragon'
+  | 'burger'
+  | 'drink'
+  | 'soy'
+  | 'wasabi'
+  | 'ginger'
+  | 'sauce'
+  | 'set';
+
+export type BadgeId = 'bestseller' | 'popular' | 'new' | 'offer';
+
+export interface Category {
+  id: CategoryId;
+  name: string;
+  jp: string;
+  inMenu: boolean;
+  inBuilder: boolean;
+  sort: number;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  category: CategoryId;
+  pieces: number;
+  price: number;
+  /** Promotional price. When set, it is charged instead of `price` */
+  promoPrice?: number | null;
+  description: string;
+  ingredients: string[];
+  imageUrl?: string | null;
+  visual: VisualKind;
+  badges: BadgeId[];
+  isBestseller: boolean;
+  active: boolean;
+  inBuilder: boolean;
+  sort: number;
+  /** true = price / ingredients are not confirmed by the restaurant yet */
+  isPlaceholder: boolean;
+}
+
+export interface DeliveryZone {
+  id: string;
+  name: string;
+  fee: number;
+  active: boolean;
+  sort: number;
+}
+
+export interface Branch {
+  id: string;
+  name: string;
+  address: string;
+  phone: string;
+  whatsapp: string;
+  hours: string;
+  coverage: string; // free-text description of covered areas
+  zoneIds: string[] | 'all';
+  available: boolean;
+  isPlaceholder: boolean;
+}
+
+export interface PromoCode {
+  code: string;
+  type: 'percent' | 'fixed';
+  value: number;
+  minOrder: number;
+  active: boolean;
+  expiresAt?: string | null;
+}
+
+// ---- Cart ----
+export interface BoxComponent {
+  productId: string;
+  qty: number;
+}
+
+export type CartLine =
+  | { key: string; type: 'product'; productId: string; qty: number }
+  | { key: string; type: 'box'; name: string; components: BoxComponent[]; qty: number };
+
+export type OrderStatus = 'new' | 'confirmed' | 'preparing' | 'on_the_way' | 'completed' | 'cancelled';
+
+export interface CheckoutForm {
+  name: string;
+  phone: string;
+  address: string;
+  apartment: string;
+  zoneId: string;
+  branchId: string;
+  notes: string;
+}

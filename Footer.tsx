@@ -1,0 +1,48 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useCatalog } from '@/store/catalog';
+
+export function Footer() {
+  const pathname = usePathname();
+  const branches = useCatalog((s) => s.branches);
+  if (pathname?.startsWith('/admin')) return null;
+  return (
+    <footer className="relative mt-24 border-t-4 border-sushi bg-shu-900 pb-28 pt-16 md:pb-14">
+      <div className="container-x grid gap-12 md:grid-cols-4">
+        <div className="md:col-span-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-trim.png" alt="Sushi Banito — Sushi Delivery since 2019" className="h-36 w-auto" />
+          <p className="mt-5 max-w-sm text-sm leading-relaxed text-ivory-400">
+            Bakıda premium sushi çatdırılması. Təzə məhsullar, ustalıqla hazırlanmış rollar və qapınıza qədər sürətli çatdırılma.
+          </p>
+          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.3em] text-sushi">2019-dan bəri · Since 2019</p>
+        </div>
+        <div>
+          <p className="eyebrow mb-4">Filiallar</p>
+          <ul className="space-y-3 text-sm text-ivory-200">
+            {branches.map((b) => (
+              <li key={b.id}>
+                {b.name.replace('Sushi Banito – ', '')}
+                <span className="block text-xs text-ivory-400">{b.hours}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="eyebrow mb-4">Əlaqə</p>
+          <ul className="space-y-3 text-sm text-ivory-200">
+            <li><a href="tel:+994519759038" className="hover:text-sushi">+994 51 975 90 38</a></li>
+            <li><a href="https://wa.me/994519759038" target="_blank" rel="noreferrer" className="hover:text-sushi">WhatsApp</a></li>
+            <li><Link href="/menu" className="hover:text-sushi">Menyu</Link></li>
+            <li><Link href="/builder" className="hover:text-sushi">Öz qutunu qur</Link></li>
+          </ul>
+        </div>
+      </div>
+      <div className="container-x mt-14 flex flex-col justify-between gap-3 text-xs text-ivory-400/70 md:flex-row">
+        <span>© {new Date().getFullYear()} Sushi Banito. Bütün hüquqlar qorunur.</span>
+        <span>Sushi çatdırılması Bakı · Sushi sifarişi · Sushi Baku</span>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,72 @@
+'use client';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useCart } from '@/store/cart';
+import { useUI } from '@/store/ui';
+import { useT } from '@/i18n';
+import { cx } from '@/lib/format';
+import { Logo } from './Logo';
+
+export function Header() {
+  const t = useT();
+  const pathname = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+  const count = useCart((s) => s.lines.reduce((n, l) => n + l.qty, 0));
+  const setCartOpen = useUI((s) => s.setCartOpen);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+    const on = () => setScrolled(window.scrollY > 24);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+  if (pathname?.startsWith('/admin')) return null;
+
+  const links = [
+    { href: '/menu', label: t.nav.menu },
+    { href: '/builder', label: t.nav.builder },
+    { href: '/#sets', label: t.nav.sets },
+    { href: '/#delivery', label: t.nav.delivery },
+    { href: '/#branches', label: t.nav.branches },
+  ];
+
+  return (
+    <header
+      className={cx(
+        'fixed inset-x-0 top-0 z-50 transition-all duration-500',
+        scrolled ? 'border-b border-ivory/5 bg-ink/75 py-3 backdrop-blur-xl' : 'py-5'
+      )}
+    >
+      <div className="container-x flex items-center justify-between">
+        <Link href="/" aria-label="Sushi Banito">
+          <Logo />
+        </Link>
+        <nav className="hidden items-center gap-8 md:flex">
+          {links.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              className={cx('text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi')}
+            >
+              {l.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="flex items-center gap-2">
+          <Link href="/favorites" className="hidden h-11 w-11 place-items-center rounded-full border border-ivory/10 text-ivory-200 transition hover:border-ivory/40 md:grid" aria-label={t.nav.favorites}>
+            ♡
+          </Link>
+          <a href="tel:+994519759038" className="hidden rounded-full border border-ivory/10 px-4 py-2.5 text-sm text-ivory-200 transition hover:border-ivory/40 lg:block">
+            +994 51 975 90 38
+          </a>
+          <button onClick={() => setCartOpen(true)} className="btn-primary !px-5 !py-2.5" aria-label={t.nav.cart}>
+            <span>{t.nav.cart}</span>
+            <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs text-sushi">{mounted ? count : 0}</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
