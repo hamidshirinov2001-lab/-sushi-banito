@@ -35,6 +35,7 @@ export default function SuccessPage() {
           {last.saved ? `✓ ${t.success.saved}` : t.success.notSaved}
         </p>
         <pre className="mt-6 max-h-56 overflow-auto whitespace-pre-wrap rounded-2xl bg-ink-900 p-4 text-left text-xs text-ivory-400">{last.message.replace(/\*/g, '')}</pre>
+        {last.trackToken && <Link href={`/track?t=${last.trackToken}`} className="btn-primary mt-6 w-full">Sifarişi izlə →</Link>}
         <div className="mt-8 flex flex-col gap-3 sm:flex-row">
           <a href={last.url} target="_blank" rel="noreferrer" className="btn flex-1 bg-[#25D366] text-ink hover:bg-[#2ee077]">{t.success.open}</a>
           <Link href="/" className="btn-ghost flex-1">{t.success.home}</Link>

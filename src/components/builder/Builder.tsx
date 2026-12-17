@@ -8,7 +8,6 @@ import { useCart } from '@/store/cart';
 import { useUI } from '@/store/ui';
 import { useT } from '@/i18n';
 import { categories } from '@/data/categories';
-import { BUILDER_EXTRAS } from '@/data/products';
 import { unitPrice } from '@/lib/pricing';
 import { money, cx } from '@/lib/format';
 import { hasWebGL } from '@/components/three/utils';
@@ -16,7 +15,7 @@ import { SushiSvg } from '@/components/three/SushiSvg';
 import { ProductImage } from '@/components/ui/ProductImage';
 import { Qty } from '@/components/ui/bits';
 import type { BoxPiece } from '@/components/three/BuilderScene';
-import type { CategoryId } from '@/lib/types';
+import type { CategoryId, Product, VisualKind } from '@/lib/types';
 
 const BuilderScene = dynamic(() => import('@/components/three/BuilderScene'), {
   ssr: false,
@@ -25,7 +24,7 @@ const BuilderScene = dynamic(() => import('@/components/three/BuilderScene'), {
 const CAPACITY = 40;
 
 type ExtraKey = 'soy' | 'wasabi' | 'ginger' | 'sauce';
-const EXTRA_ID: Record<ExtraKey, (typeof BUILDER_EXTRAS)[number]> = { soy: 'extra-soy', wasabi: 'extra-wasabi', ginger: 'extra-ginger', sauce: 'extra-sauce' };
+const EXTRA_VISUAL: Record<ExtraKey, VisualKind> = { soy: 'soy', wasabi: 'wasabi', ginger: 'ginger', sauce: 'sauce' };
 
 export function Builder() {
   const t = useT();
@@ -34,7 +33,12 @@ export function Builder() {
   const addBox = useCart((s) => s.addBox);
   const { notify, setCartOpen } = useUI();
   const builderCats = categories.filter((c) => c.inBuilder && products.some((p) => p.inBuilder && p.category === c.id));
-  const [cat, setCat] = useState<CategoryId>(builderCats[0]?.id ?? 'philadelphia');
+  const [cat, setCat] = useState<CategoryId>(builderCats[0]?.id ?? 'rolls');
+  // add-ons come from the menu (cheapest active product with that look: soy sauce, wasabi, ginger, sauce)
+  const EXTRA_ID = useMemo(() => {
+    const pick = (v: VisualKind) => products.filter((p) => p.visual === v).sort((a, b) => unitPrice(a) - unitPrice(b))[0]?.id ?? '';
+    return Object.fromEntries((Object.keys(EXTRA_VISUAL) as ExtraKey[]).map((k) => [k, pick(EXTRA_VISUAL[k])])) as Record<ExtraKey, string>;
+  }, [products]);
   const [items, setItems] = useState<{ productId: string; qty: number }[]>([]);
   const [extras, setExtras] = useState<Record<ExtraKey, boolean>>({ soy: true, wasabi: true, ginger: true, sauce: false });
   const [webgl, setWebgl] = useState<boolean | null>(null);
@@ -61,7 +65,7 @@ export function Builder() {
     return out;
   }, [items, byId]);
 
-  const extraLines = (Object.keys(extras) as ExtraKey[]).filter((k) => extras[k] && byId[EXTRA_ID[k]]).map((k) => byId[EXTRA_ID[k]]);
+  const extraLines = (Object.keys(extras) as ExtraKey[]).filter((k) => extras[k] && byId[EXTRA_ID[k]]).map((k) => byId[EXTRA_ID[k]]) as Product[];
   const rollsTotal = items.reduce((s, i) => s + (byId[i.productId] ? unitPrice(byId[i.productId]) * i.qty : 0), 0);
   const extrasTotal = extraLines.reduce((s, p) => s + unitPrice(p), 0);
   const total = rollsTotal + extrasTotal;
@@ -112,7 +116,7 @@ export function Builder() {
             if (!p) return null;
             return (
               <button key={k} onClick={() => setExtras((e) => ({ ...e, [k]: !e[k] }))} className={cx('flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition', extras[k] ? 'border-sushi/60 bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
-                <span>{extras[k] ? '✓ ' : '+ '}{p.name.split(' (')[0]}</span>
+                <span>{extras[k] ? '✓ ' : '+ '}{p.name.split(' (')[0].trim()}</span>
                 <span className="text-ivory-400">{money(unitPrice(p))}</span>
               </button>
             );

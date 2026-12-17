@@ -36,6 +36,7 @@ export function Footer() {
             <li><a href="https://wa.me/994519759038" target="_blank" rel="noreferrer" className="hover:text-sushi">WhatsApp</a></li>
             <li><Link href="/menu" className="hover:text-sushi">Menyu</Link></li>
             <li><Link href="/builder" className="hover:text-sushi">Öz qutunu qur</Link></li>
+            <li><Link href="/track" className="hover:text-sushi">Sifarişimi izlə</Link></li>
           </ul>
         </div>
       </div>

@@ -8,11 +8,11 @@ import { PRODUCT_BUCKET } from '@/lib/supabase';
 import { money, cx } from '@/lib/format';
 import { Panel, ErrorNote, useQuery, type SB } from './shared';
 
-const VISUALS: VisualKind[] = ['philadelphia', 'california', 'cheese', 'maki', 'hot-crab', 'hot-chicken', 'hot-salmon', 'tempura-shrimp', 'dragon', 'burger', 'drink', 'soy', 'wasabi', 'ginger', 'sauce', 'set'];
+const VISUALS: VisualKind[] = ['philadelphia', 'california', 'cheese', 'maki', 'hot-crab', 'hot-chicken', 'hot-salmon', 'tempura-shrimp', 'dragon', 'burger', 'drink', 'soy', 'wasabi', 'ginger', 'sauce', 'noodles', 'nigiri', 'edamame', 'snack', 'set'];
 const BADGES: [BadgeId, string][] = [['bestseller', 'Bestseller'], ['popular', 'Populyar'], ['new', 'Yeni'], ['offer', 'Xüsusi təklif']];
 
 const blank = (): Product => ({
-  id: '', name: '', category: 'philadelphia', pieces: 8, price: 0, promoPrice: null, description: '', ingredients: [], imageUrl: null,
+  id: '', name: '', category: 'rolls', pieces: 8, price: 0, promoPrice: null, description: '', ingredients: [], imageUrl: null,
   visual: 'philadelphia', badges: [], isBestseller: false, active: true, inBuilder: true, sort: 100, isPlaceholder: false,
 });
 

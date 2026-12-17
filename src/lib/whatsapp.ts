@@ -1,4 +1,6 @@
 import type { CheckoutForm, DeliveryZone, Branch } from './types';
+
+export const PAYMENT_LABEL = { cash: 'Nağd', card: 'Kartla (kuryerə)', online: 'Onlayn köçürmə' } as const;
 import type { LineView, Totals } from './pricing';
 import { moneyText, WHATSAPP_NUMBER } from './format';
 
@@ -21,6 +23,7 @@ export function buildOrderMessage(opts: {
   L.push(`📍 *Ünvan:* ${form.address.trim()}${form.apartment.trim() ? `, ${form.apartment.trim()}` : ''}`);
   if (zone) L.push(`🗺 *Ərazi:* ${zone.name}`);
   if (branch) L.push(`🏠 *Filial:* ${branch.name}`);
+  L.push(`💳 *Ödəniş:* ${PAYMENT_LABEL[form.payment] ?? form.payment}`);
   L.push('');
   L.push('*Sifariş:*');
   lines.forEach((l, i) => {
@@ -41,4 +44,5 @@ export function buildOrderMessage(opts: {
 }
 
 export const whatsappUrl = (text: string, number = WHATSAPP_NUMBER) =>
-  `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
+  // api.whatsapp.com keeps emojis intact (wa.me's redirect corrupts 4-byte characters)
+  `https://api.whatsapp.com/send?phone=${number}&text=${encodeURIComponent(text)}`;

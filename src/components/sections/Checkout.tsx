@@ -9,13 +9,13 @@ import { useCartView } from '@/lib/useCartView';
 import { useT } from '@/i18n';
 import { money, normalizePhone, cx } from '@/lib/format';
 import { flattenForOrder } from '@/lib/pricing';
-import { buildOrderMessage, whatsappUrl } from '@/lib/whatsapp';
+import { buildOrderMessage, whatsappUrl, PAYMENT_LABEL } from '@/lib/whatsapp';
 import { getSupabase } from '@/lib/supabase';
 import { siteConfig } from '@/data/site';
 import { EmptyBox } from '@/components/ui/bits';
 import { PromoInput } from '@/components/ui/PromoInput';
 import { Row } from '@/components/ui/CartDrawer';
-import type { CheckoutForm } from '@/lib/types';
+import type { CheckoutForm, PaymentMethod } from '@/lib/types';
 
 const FORM_KEY = 'banito-checkout-form';
 
@@ -31,7 +31,7 @@ export function Checkout() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof CheckoutForm, string>>>({});
-  const [form, setForm] = useState<CheckoutForm>({ name: '', phone: '', address: '', apartment: '', zoneId: '', branchId: '', notes: '' });
+  const [form, setForm] = useState<CheckoutForm>({ name: '', phone: '', address: '', apartment: '', zoneId: '', branchId: '', notes: '', payment: 'cash' });
 
   useEffect(() => {
     setMounted(true);
@@ -68,13 +68,14 @@ export function Checkout() {
     setErrors(er);
     if (Object.keys(er).length || !phone) return;
 
-    // open the WhatsApp window synchronously (avoids popup blockers), fill its URL after saving
-    const win = window.open('', '_blank');
+    const sb = getSupabase();
+    // without a database the order goes by WhatsApp: open the window synchronously (avoids popup blockers)
+    const win = sb ? null : window.open('', '_blank');
     setBusy(true);
     let orderNumber: number | null = null;
     let saved = false;
     let finalTotals = totals;
-    const sb = getSupabase();
+    let trackToken: string | null = null;
     if (sb) {
       const { data, error: rpcError } = await sb.rpc('place_order', {
         payload: {
@@ -87,16 +88,17 @@ export function Checkout() {
           notes: form.notes.trim(),
           promo_code: promo?.code ?? null,
           items: flattenForOrder(lines),
-          channel: 'whatsapp',
+          payment: form.payment,
+          channel: 'site',
         },
       });
       if (rpcError) {
         setBusy(false);
-        win?.close();
         setError(`Sifariş sistemdə qeydə alınmadı (${rpcError.message}). Yenidən cəhd edin və ya bizə zəng edin: ${siteConfig.phoneDisplay}`);
         return;
       }
       orderNumber = data.order_number;
+      trackToken = data.track_token;
       saved = true;
       finalTotals = { ...totals, subtotal: Number(data.subtotal), discount: Number(data.discount), delivery: Number(data.delivery_fee), total: Number(data.total), pieces: data.pieces };
     }
@@ -106,9 +108,14 @@ export function Checkout() {
     try {
       localStorage.setItem(FORM_KEY, JSON.stringify({ name: form.name, phone: form.phone, address: form.address, apartment: form.apartment }));
     } catch {}
-    setLastOrder({ message, url, orderNumber, saved });
-    if (win) win.location.href = url;
+    setLastOrder({ message, url, orderNumber, saved, trackToken, at: Date.now() });
     clear();
+    if (trackToken) {
+      // the receipt goes to the chosen branch automatically; the customer follows it live
+      router.push(`/track?t=${trackToken}`);
+      return;
+    }
+    if (win) win.location.href = url;
     router.push('/success');
   };
 
@@ -167,6 +174,18 @@ export function Checkout() {
           </section>
 
           <section className="card p-6 md:p-8">
+            <p className="label">Ödəniş üsulu *</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((k) => (
+                <button type="button" key={k} onClick={() => setForm((f) => ({ ...f, payment: k }))} className={cx('rounded-2xl border p-4 text-left transition', form.payment === k ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
+                  <p className="font-medium">{k === 'cash' ? '💵' : k === 'card' ? '💳' : '📲'} {PAYMENT_LABEL[k]}</p>
+                  <p className="mt-1 text-xs text-ivory-400">{k === 'cash' ? 'Kuryerə nağd ödəyin' : k === 'card' ? 'Kuryerdə kartla ödəniş' : 'Operator köçürmə məlumatını göndərəcək'}</p>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section className="card p-6 md:p-8">
             <p className="label">{t.checkout.branch} *</p>
             <div className="grid gap-3 md:grid-cols-2">
               {branches.map((b) => (
@@ -205,10 +224,21 @@ export function Checkout() {
           </div>
           {belowMin && <p className="text-xs text-shu">Minimum sifariş: {money(siteConfig.minOrder)}</p>}
           {error && <p className="rounded-xl bg-shu/15 p-3 text-sm text-ivory">{error}</p>}
-          <button type="submit" disabled={busy || belowMin} className="btn w-full bg-[#25D366] !py-4 text-base text-ink hover:bg-[#2ee077]">
-            {busy ? t.checkout.sending : t.checkout.submit}
-          </button>
-          <p className="text-center text-xs text-ivory-400">{getSupabase() ? 'Sifariş sistemdə qeydə alınacaq və WhatsApp ilə göndəriləcək.' : t.checkout.noDb}</p>
+          {getSupabase() ? (
+            <>
+              <button type="submit" disabled={busy || belowMin} className="btn-primary w-full !py-4 text-base">
+                {busy ? t.checkout.sending : 'Sifarişi təsdiqlə'}
+              </button>
+              <p className="text-center text-xs text-ivory-400">Qəbz avtomatik yaradılır və seçdiyiniz filiala göndərilir. Sifarişin vəziyyətini canlı izləyə biləcəksiniz.</p>
+            </>
+          ) : (
+            <>
+              <button type="submit" disabled={busy || belowMin} className="btn w-full bg-[#25D366] !py-4 text-base text-ink hover:bg-[#2ee077]">
+                {busy ? t.checkout.sending : t.checkout.submit}
+              </button>
+              <p className="text-center text-xs text-ivory-400">{t.checkout.noDb}</p>
+            </>
+          )}
         </aside>
       </form>
     </div>

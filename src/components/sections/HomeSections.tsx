@@ -37,7 +37,8 @@ export function Marquee() {
 
 export function SignatureSets() {
   const products = useCatalog((s) => s.products);
-  const sets = products.filter((p) => p.category === 'sets');
+  // show 6 sets: those with a known piece count first, then the rest
+  const sets = products.filter((p) => p.category === 'sets').sort((a, b) => (b.pieces > 0 ? 1 : 0) - (a.pieces > 0 ? 1 : 0) || a.sort - b.sort).slice(0, 6);
   return (
     <section id="sets" className="container-x scroll-mt-24 pt-24 md:pt-36">
       <SectionTitle eyebrow="Xüsusi setlər" title="Paylaşmaq üçün yaradılıb" jp="セット">
@@ -55,8 +56,8 @@ export function SignatureSets() {
 }
 
 export function BuilderTeaser() {
-  const byId = useCatalog((s) => s.byId);
-  const showcase = ['philadelphia-classic', 'hot-crab', 'california-crab'].map((id) => byId[id]).filter(Boolean);
+  const products = useCatalog((s) => s.products);
+  const showcase = (['philadelphia', 'hot-crab', 'california'] as const).map((v) => products.find((p) => p.visual === v)).filter(Boolean) as typeof products;
   return (
     <section className="container-x pt-24 md:pt-36">
       <motion.div {...reveal} className="relative overflow-hidden rounded-[2.5rem] border border-leaf/15 bg-[radial-gradient(ellipse_at_80%_50%,rgba(246,118,38,.22),transparent_55%),linear-gradient(135deg,#1e1c1a,#121110)] p-8 md:p-16">
@@ -93,10 +94,12 @@ export function BuilderTeaser() {
 
 export function Bestsellers() {
   const products = useCatalog((s) => s.products);
-  const best = products.filter((p) => p.isBestseller && p.category !== 'sets').slice(0, 4);
+  const marked = products.filter((p) => p.isBestseller && p.category !== 'sets');
+  // until bestsellers are marked in the admin panel, show the rolls
+  const best = (marked.length ? marked : products.filter((p) => p.category === 'rolls' && p.inBuilder)).slice(0, 4);
   return (
     <section className="container-x pt-24 md:pt-36">
-      <SectionTitle eyebrow="Ən çox sifariş edilənlər" title="Bestsellerlər" jp="人気">
+      <SectionTitle eyebrow={marked.length ? 'Ən çox sifariş edilənlər' : 'Rollar'} title={marked.length ? 'Bestsellerlər' : 'Sevilən rollar'} jp="人気">
         <Link href="/menu" className="btn-ghost self-start md:self-auto">Menyuya keç →</Link>
       </SectionTitle>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-4">

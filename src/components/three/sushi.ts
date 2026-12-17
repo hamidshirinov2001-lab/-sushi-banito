@@ -315,6 +315,112 @@ function createSauceCup() {
   return grp;
 }
 
+function createNoodles() {
+  const grp = new THREE.Group();
+  const box = new THREE.Mesh(
+    geo('noodle-box', () => new THREE.CylinderGeometry(0.55, 0.4, 0.75, 40, 1, true)),
+    std('noodle-box', { color: '#f4efe6', roughness: 0.65, side: THREE.DoubleSide, clearcoat: 0.2 })
+  );
+  box.position.y = 0.375;
+  const bottom = new THREE.Mesh(geo('noodle-bottom', () => new THREE.CircleGeometry(0.4, 40).rotateX(-Math.PI / 2)), std('noodle-box-b', { color: '#e9e2d6', roughness: 0.7 }));
+  bottom.position.y = 0.01;
+  const band = new THREE.Mesh(geo('noodle-band', () => new THREE.CylinderGeometry(0.535, 0.505, 0.16, 40, 1, true)), std('noodle-band', { color: '#900000', roughness: 0.5, side: THREE.DoubleSide }));
+  band.position.y = 0.55;
+  grp.add(box, bottom, band);
+  const nm = std('noodle', { color: '#e8b45a', roughness: 0.35, clearcoat: 0.6 });
+  const r = rng(77);
+  for (let i = 0; i < 22; i++) {
+    const pts: THREE.Vector3[] = [];
+    const a0 = r() * Math.PI * 2;
+    for (let j = 0; j < 6; j++) {
+      const a = a0 + j * 0.9 + r() * 0.4;
+      const rad = 0.08 + r() * 0.38;
+      pts.push(new THREE.Vector3(Math.cos(a) * rad, 0.72 + r() * 0.16, Math.sin(a) * rad));
+    }
+    const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.022, 6, false), nm);
+    grp.add(t);
+  }
+  grp.add(sprinkles(10, M.scallion(), 0.86, 5, 0.3, 0.035));
+  const chop = std('chop', { color: '#c8965c', roughness: 0.5 });
+  [-0.06, 0.06].forEach((x) => {
+    const c = new THREE.Mesh(geo('chopstick', () => new THREE.CylinderGeometry(0.018, 0.012, 1.3, 8)), chop);
+    c.position.set(x + 0.15, 0.95, 0);
+    c.rotation.set(0.2, 0, -0.5);
+    grp.add(c);
+  });
+  grp.userData.height = 1;
+  return grp;
+}
+
+function createNigiri() {
+  const grp = new THREE.Group();
+  const rice = new THREE.Mesh(geo('nigiri-rice', () => new THREE.CapsuleGeometry(0.18, 0.42, 6, 16).rotateZ(Math.PI / 2).scale(1, 0.7, 1)), M.rice());
+  rice.position.y = 0.13;
+  const fish = new THREE.Mesh(
+    geo('nigiri-fish', () => {
+      const g = new THREE.BoxGeometry(0.95, 0.07, 0.42, 16, 1, 6);
+      const p = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, p.getY(i) - x * x * 0.45 - z * z * 0.6); }
+      g.computeVertexNormals();
+      return g;
+    }),
+    M.salmon()
+  );
+  fish.position.y = 0.3;
+  grp.add(rice, fish);
+  grp.userData.height = 0.36;
+  return grp;
+}
+
+function createEdamame() {
+  const grp = new THREE.Group();
+  const bowl = new THREE.Mesh(geo('ed-bowl', () => new THREE.LatheGeometry([0, 0.4, 0.62, 0.7, 0.68].map((x, i) => new THREE.Vector2(x, [0, 0, 0.12, 0.34, 0.36][i])), 48)), M.ceramic());
+  (bowl.material as THREE.Material).side = THREE.DoubleSide;
+  grp.add(bowl);
+  const pm = std('edamame', { color: '#5e9a2e', roughness: 0.55, clearcoat: 0.3 });
+  const pod = geo('pod', () => new THREE.CapsuleGeometry(0.07, 0.3, 4, 10).scale(1, 1, 0.7));
+  const r = rng(31);
+  for (let i = 0; i < 16; i++) {
+    const m = new THREE.Mesh(pod, pm);
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 0.45;
+    m.position.set(Math.cos(a) * d, 0.22 + r() * 0.12, Math.sin(a) * d);
+    m.rotation.set(Math.PI / 2 + (r() - 0.5) * 0.6, r() * 3, r() * 3);
+    grp.add(m);
+  }
+  grp.add(sprinkles(18, std('salt', { color: '#ffffff', roughness: 0.3 }), 0.36, 8, 0.4, 0.012));
+  grp.userData.height = 0.4;
+  return grp;
+}
+
+function createSnack() {
+  const grp = new THREE.Group();
+  const plate = new THREE.Mesh(geo('snack-plate', () => new THREE.CylinderGeometry(0.75, 0.7, 0.05, 48)), M.ceramic());
+  plate.position.y = 0.025;
+  grp.add(plate);
+  const piece = geo('snack-piece', () => {
+    const s = new THREE.IcosahedronGeometry(0.16, 3);
+    const p = s.attributes.position as THREE.BufferAttribute;
+    const r = rng(12);
+    for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)); v.multiplyScalar(1 + (r() - 0.5) * 0.18); p.setXYZ(i, v.x * 1.3, v.y * 0.8, v.z); }
+    s.computeVertexNormals();
+    return s;
+  });
+  const r = rng(5);
+  for (let i = 0; i < 7; i++) {
+    const m = new THREE.Mesh(piece, M.crust());
+    const a = (i / 7) * Math.PI * 2;
+    m.position.set(Math.cos(a) * 0.42, 0.15, Math.sin(a) * 0.42);
+    m.rotation.y = r() * 3;
+    grp.add(m);
+  }
+  const dip = createDish(M.spicy(), true);
+  dip.scale.setScalar(0.45);
+  dip.position.y = 0.05;
+  grp.add(dip);
+  grp.userData.height = 0.3;
+  return grp;
+}
+
 const SET_POOL: VisualKind[] = ['philadelphia', 'california', 'hot-crab', 'cheese', 'dragon', 'hot-salmon', 'maki', 'hot-chicken'];
 
 function createSet(variant = '') {
@@ -351,6 +457,10 @@ export function createPiece(kind: VisualKind, variant = ''): THREE.Group {
   else if (kind === 'wasabi') g = createWasabi();
   else if (kind === 'ginger') g = createGinger();
   else if (kind === 'sauce') g = createSauceCup();
+  else if (kind === 'noodles') g = createNoodles();
+  else if (kind === 'nigiri') g = createNigiri();
+  else if (kind === 'edamame') g = createEdamame();
+  else if (kind === 'snack') g = createSnack();
   else g = createSet(variant);
   g.userData.kind = kind;
   g.userData.isRoll = Boolean(ROLLS[kind]);

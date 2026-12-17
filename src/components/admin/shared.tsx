@@ -8,8 +8,9 @@ export type SB = SupabaseClient;
 
 export const STATUS: Record<string, { label: string; cls: string }> = {
   new: { label: 'Yeni', cls: 'bg-sushi text-ink' },
-  confirmed: { label: 'Təsdiqləndi', cls: 'bg-sky-400/20 text-sky-300' },
+  confirmed: { label: 'Filiala göndərildi', cls: 'bg-sky-400/20 text-sky-300' },
   preparing: { label: 'Hazırlanır', cls: 'bg-amber-400/20 text-amber-300' },
+  ready: { label: 'Hazırdır', cls: 'bg-teal-400/20 text-teal-300' },
   on_the_way: { label: 'Yoldadır', cls: 'bg-violet-400/20 text-violet-300' },
   completed: { label: 'Tamamlandı', cls: 'bg-emerald-400/20 text-emerald-300' },
   cancelled: { label: 'Ləğv edildi', cls: 'bg-shu/25 text-red-300' },

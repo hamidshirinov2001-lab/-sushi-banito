@@ -1,0 +1,57 @@
+'use client';
+import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { usePathname } from 'next/navigation';
+import { useCatalog } from '@/store/catalog';
+import { useUI } from '@/store/ui';
+import { CartDrawer } from './CartDrawer';
+import { QuickView } from './QuickView';
+
+function Toast() {
+  const toast = useUI((s) => s.toast);
+  const notify = useUI((s) => s.notify);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => useUI.setState({ toast: null }), 2200);
+    return () => clearTimeout(t);
+  }, [toast, notify]);
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[80] flex justify-center md:bottom-8">
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key={toast.id}
+            initial={{ opacity: 0, y: 20, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="flex items-center gap-3 rounded-full border border-sushi/30 bg-ink-700/95 px-5 py-3 text-sm text-ivory shadow-glow backdrop-blur"
+          >
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-sushi text-xs text-ink">✓</span>
+            {toast.text}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  const load = useCatalog((s) => s.load);
+  const pathname = usePathname();
+  const isAdmin = pathname?.startsWith('/admin');
+  useEffect(() => {
+    load();
+  }, [load]);
+  return (
+    <>
+      {children}
+      {!isAdmin && (
+        <>
+          <CartDrawer />
+          <QuickView />
+          <Toast />
+        </>
+      )}
+    </>
+  );
+}

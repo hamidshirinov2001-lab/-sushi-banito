@@ -8,7 +8,7 @@ interface UIState {
   toast: { id: number; text: string } | null;
   favorites: string[];
   recent: string[];
-  lastOrder: { message: string; url: string; orderNumber: number | null; saved: boolean } | null;
+  lastOrder: { message: string; url: string; orderNumber: number | null; saved: boolean; trackToken?: string | null; at?: number } | null;
   setCartOpen: (v: boolean) => void;
   openQuickView: (id: string | null) => void;
   notify: (text: string) => void;

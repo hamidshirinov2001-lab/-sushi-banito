@@ -62,6 +62,12 @@ body::before {
   .hairline { @apply h-px w-full bg-gradient-to-r from-transparent via-leaf/40 to-transparent; }
 }
 
+@media print {
+  body::before, header, footer, nav, [role='dialog'] { display: none !important; }
+  body { background: #fff !important; }
+  main { padding: 0 !important; }
+}
+
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 

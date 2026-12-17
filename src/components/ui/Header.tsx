@@ -14,6 +14,8 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const count = useCart((s) => s.lines.reduce((n, l) => n + l.qty, 0));
   const setCartOpen = useUI((s) => s.setCartOpen);
+  const lastOrder = useUI((s) => s.lastOrder);
+  const activeTrack = lastOrder?.trackToken && Date.now() - (lastOrder.at ?? 0) < 864e5 ? lastOrder.trackToken : null;
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -55,6 +57,13 @@ export function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
+          {mounted && activeTrack && (
+            <Link href={`/track?t=${activeTrack}`} className="flex items-center gap-2 rounded-full border border-leaf/40 bg-leaf/10 px-3 py-2 text-xs font-semibold text-leaf transition hover:bg-leaf/20">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-leaf" />
+              <span className="hidden sm:inline">Sifarişim</span>
+              {lastOrder?.orderNumber ? `№${lastOrder.orderNumber}` : ''}
+            </Link>
+          )}
           <Link href="/favorites" className="hidden h-11 w-11 place-items-center rounded-full border border-ivory/10 text-ivory-200 transition hover:border-ivory/40 md:grid" aria-label={t.nav.favorites}>
             ♡
           </Link>

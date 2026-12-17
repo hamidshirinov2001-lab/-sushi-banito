@@ -21,13 +21,13 @@ export const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const KIND_CATEGORY: Partial<Record<VisualKind, CategoryId>> = {
-  philadelphia: 'philadelphia',
-  california: 'california',
-  cheese: 'cheese',
-  'hot-crab': 'hot',
-  'hot-chicken': 'hot',
-  'hot-salmon': 'hot',
-  'tempura-shrimp': 'tempura',
-  dragon: 'special',
-  maki: 'maki',
+  philadelphia: 'rolls',
+  california: 'rolls',
+  cheese: 'rolls',
+  'hot-crab': 'rolls',
+  'hot-chicken': 'rolls',
+  'hot-salmon': 'rolls',
+  'tempura-shrimp': 'snacks',
+  dragon: 'rolls',
+  maki: 'rolls',
 };

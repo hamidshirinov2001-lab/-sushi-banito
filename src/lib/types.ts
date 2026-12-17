@@ -1,17 +1,7 @@
 // Central domain types for Sushi Banito
 
-export type CategoryId =
-  | 'sets'
-  | 'philadelphia'
-  | 'california'
-  | 'cheese'
-  | 'maki'
-  | 'hot'
-  | 'tempura'
-  | 'special'
-  | 'burgers'
-  | 'drinks'
-  | 'extras';
+/** Category ids. Known ids are listed; categories added later in the admin still work as plain strings. */
+export type CategoryId = 'sets' | 'rolls' | 'snacks' | 'drinks' | (string & {});
 
 /** Visual model used by the procedural 3D engine and generated thumbnails */
 export type VisualKind =
@@ -30,6 +20,10 @@ export type VisualKind =
   | 'wasabi'
   | 'ginger'
   | 'sauce'
+  | 'noodles'
+  | 'nigiri'
+  | 'edamame'
+  | 'snack'
   | 'set';
 
 export type BadgeId = 'bestseller' | 'popular' | 'new' | 'offer';
@@ -104,7 +98,8 @@ export type CartLine =
   | { key: string; type: 'product'; productId: string; qty: number }
   | { key: string; type: 'box'; name: string; components: BoxComponent[]; qty: number };
 
-export type OrderStatus = 'new' | 'confirmed' | 'preparing' | 'on_the_way' | 'completed' | 'cancelled';
+export type OrderStatus = 'new' | 'confirmed' | 'preparing' | 'ready' | 'on_the_way' | 'completed' | 'cancelled';
+export type PaymentMethod = 'cash' | 'card' | 'online';
 
 export interface CheckoutForm {
   name: string;
@@ -114,4 +109,5 @@ export interface CheckoutForm {
   zoneId: string;
   branchId: string;
   notes: string;
+  payment: PaymentMethod;
 }

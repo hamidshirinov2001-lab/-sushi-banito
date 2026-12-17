@@ -1,7 +1,8 @@
 import type { CartLine, Product, DeliveryZone, PromoCode } from './types';
+import { NON_PIECE_CATEGORIES } from '@/data/categories';
 
 /** Extras and drinks are not sushi pieces */
-export const sushiPieces = (p: Product) => (p.category === 'extras' || p.category === 'drinks' ? 0 : p.pieces);
+export const sushiPieces = (p: Product) => (NON_PIECE_CATEGORIES.includes(p.category) ? 0 : p.pieces);
 
 export const unitPrice = (p: Product) => (p.promoPrice != null && p.promoPrice > 0 ? p.promoPrice : p.price);
 
