@@ -1,4 +1,5 @@
 'use client';
+import { useCart } from './cart';
 import { create } from 'zustand';
 import type { Product, DeliveryZone, Branch } from '@/lib/types';
 import { defaultProducts } from '@/data/products';
@@ -48,6 +49,9 @@ export const useCatalog = create<CatalogState>((set, get) => ({
         source: 'database',
         loaded: true,
       });
+      // drop cart items that are no longer on the menu (e.g. left in the browser from an older menu)
+      const zs = get().zones;
+      useCart.getState().prune(new Set(products.filter((x) => x.active !== false).map((x) => x.id)), new Set(zs.map((x) => x.id)));
     } catch (e) {
       console.warn('[catalog] using local data:', e);
       set({ loaded: true });

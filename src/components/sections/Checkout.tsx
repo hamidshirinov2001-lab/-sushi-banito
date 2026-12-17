@@ -94,7 +94,23 @@ export function Checkout() {
       });
       if (rpcError) {
         setBusy(false);
-        setError(`Sifariş sistemdə qeydə alınmadı (${rpcError.message}). Yenidən cəhd edin və ya bizə zəng edin: ${siteConfig.phoneDisplay}`);
+        const code = String(rpcError.message || '');
+        if (code.startsWith('invalid_product')) {
+          const bad = code.split(':')[1] || '';
+          const { lines: cur, remove } = useCart.getState();
+          for (const l of cur) if (l.type === 'product' ? l.productId === bad : l.components.some((c) => c.productId === bad)) remove(l.key);
+          setError('Səbətdəki bir məhsul artıq menyuda yoxdur və səbətdən çıxarıldı. Səbəti yoxlayıb sifarişi yenidən göndərin.');
+          return;
+        }
+        const msg: Record<string, string> = {
+          invalid_zone: 'Seçdiyiniz çatdırılma zonası aktiv deyil — başqa zona seçin.',
+          invalid_branch: 'Seçdiyiniz filial hazırda sifariş qəbul etmir — digər filialı seçin.',
+          invalid_phone: 'Telefon nömrəsini yoxlayın.',
+          invalid_name: 'Adınızı yazın.',
+          invalid_address: 'Ünvanı yazın.',
+          empty_order: 'Səbət boşdur.',
+        };
+        setError(msg[code] ?? `Sifariş sistemdə qeydə alınmadı (${code}). Yenidən cəhd edin və ya bizə zəng edin: ${siteConfig.phoneDisplay}`);
         return;
       }
       orderNumber = data.order_number;

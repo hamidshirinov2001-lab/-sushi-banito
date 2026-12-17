@@ -18,6 +18,7 @@ interface CartState {
   setPromo: (p: PromoCode | null) => void;
   setZone: (id: string) => void;
   setBranch: (id: string) => void;
+  prune: (productIds: Set<string>, zoneIds: Set<string>) => number;
 }
 
 export const useCart = create<CartState>()(
@@ -42,6 +43,23 @@ export const useCart = create<CartState>()(
       setPromo: (promo) => set({ promo }),
       setZone: (zoneId) => set({ zoneId }),
       setBranch: (branchId) => set({ branchId }),
+      prune: (productIds, zoneIds) => {
+        let dropped = 0;
+        set((s) => {
+          const lines = s.lines
+            .map((l) => {
+              if (l.type === 'product') return productIds.has(l.productId) ? l : null;
+              const components = l.components.filter((c) => productIds.has(c.productId));
+              return components.length ? { ...l, components } : null;
+            })
+            .filter((l): l is CartLine => {
+              if (!l) dropped++;
+              return !!l;
+            });
+          return { lines, zoneId: s.zoneId && !zoneIds.has(s.zoneId) ? '' : s.zoneId };
+        });
+        return dropped;
+      },
     }),
     { name: 'banito-cart-v1' }
   )
