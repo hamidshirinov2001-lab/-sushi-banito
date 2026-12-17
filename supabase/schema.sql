@@ -316,6 +316,8 @@ drop policy if exists "admin update product images" on storage.objects;
 create policy "admin update product images" on storage.objects for update using (bucket_id = 'product-images' and public.is_admin());
 drop policy if exists "admin delete product images" on storage.objects;
 create policy "admin delete product images" on storage.objects for delete using (bucket_id = 'product-images' and public.is_admin());
+drop policy if exists "admin read product images" on storage.objects;
+create policy "admin read product images" on storage.objects for select to authenticated using (bucket_id = 'product-images' and public.is_admin());
 
 -- ---------------------------------------------------------------- Realtime (live new-order alerts in admin)
 do $$ begin
