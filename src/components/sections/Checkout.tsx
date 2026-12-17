@@ -205,7 +205,7 @@ export function Checkout() {
           <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
             {views.map((v) => (
               <li key={v.key} className="flex justify-between gap-3">
-                <span className="text-ivory-200">{v.title} × {v.qty} <span className="text-ivory-400">({v.pieces * v.qty} {t.common.pcs})</span></span>
+                <span className="text-ivory-200">{v.title} × {v.qty} {v.pieces > 0 && <span className="text-ivory-400">({v.pieces * v.qty} {t.common.pcs})</span>}</span>
                 <span>{money(v.total)}</span>
               </li>
             ))}

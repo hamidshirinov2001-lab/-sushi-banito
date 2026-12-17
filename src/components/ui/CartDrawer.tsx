@@ -89,7 +89,7 @@ export function CartDrawer() {
                             </button>
                           </div>
                           <p className="text-xs text-ivory-400">
-                            {v.pieces} {t.common.pcs} · {money(v.unit)}
+                            {v.pieces > 0 ? `${v.pieces} ${t.common.pcs} · ` : ''}{money(v.unit)}
                           </p>
                           {v.details && (
                             <p className="mt-1 line-clamp-2 text-[11px] text-ivory-400/80">{v.details.map((d) => `${d.name}×${d.qty}`).join(', ')}</p>

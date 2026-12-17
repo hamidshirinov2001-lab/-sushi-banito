@@ -51,9 +51,11 @@ export function QuickView() {
                 {product.badges.map((b) => (
                   <Badge key={b} id={b} />
                 ))}
-                <span className="rounded-full bg-ivory/5 px-3 py-1 text-xs">
-                  {product.pieces} {t.common.pieces}
-                </span>
+                {product.pieces > 0 && (
+                  <span className="rounded-full bg-ivory/5 px-3 py-1 text-xs">
+                    {product.pieces} {t.common.pieces}
+                  </span>
+                )}
               </div>
               <p className="mt-5 leading-relaxed text-ivory-200">{product.description}</p>
               {product.ingredients.length > 0 && (

@@ -72,9 +72,11 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
             <button onClick={() => openQuickView(product.id)} className="text-left font-display text-xl leading-tight hover:text-sushi md:text-[22px]">
               {product.name}
             </button>
-            <span className="mt-1 whitespace-nowrap rounded-full bg-ivory/5 px-2.5 py-1 text-xs text-ivory-200">
-              {product.pieces} {t.common.pcs}
-            </span>
+            {product.pieces > 0 && (
+              <span className="mt-1 whitespace-nowrap rounded-full bg-ivory/5 px-2.5 py-1 text-xs text-ivory-200">
+                {product.pieces} {t.common.pcs}
+              </span>
+            )}
           </div>
           <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ivory-400">{product.description}</p>
           <div className="mt-auto flex items-center justify-between pt-5">
