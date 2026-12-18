@@ -37,7 +37,7 @@ export function QuickView() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 60, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-            className="relative grid max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-t-[2rem] border border-ivory/10 bg-ink-800 md:grid-cols-2 md:rounded-[2rem]"
+            className="relative grid max-h-[92dvh] w-full max-w-4xl overflow-y-auto rounded-t-[2rem] border border-ivory/10 bg-ink-800 md:grid-cols-2 md:rounded-[2rem]"
           >
             <button onClick={close} className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-ink/70 hover:bg-ink" aria-label={t.common.close}>
               ✕

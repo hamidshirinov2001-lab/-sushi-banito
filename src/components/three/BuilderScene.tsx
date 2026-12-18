@@ -9,7 +9,8 @@ import { Stage } from './Stage';
 import { SushiBox, FLOOR_Y } from './SushiBox';
 import { createPiece, ROLL_HEIGHT } from './sushi';
 import { isMobileViewport } from './utils';
-import { getQuality, TIER } from './quality';
+import { getQuality, renderSettings, TIER } from './quality';
+import { FrameCap, loopMode } from './FrameCap';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 
 export const BOX_W = 6.6;
@@ -147,6 +148,7 @@ export default function BuilderScene({
 }) {
   const [mobile] = useState(() => isMobileViewport());
   const T = TIER[getQuality()];
+  const R = renderSettings();
   const controls = useRef<OrbitImpl | null>(null);
   const open = useRef(0);
   // keep removed pieces briefly so they can animate out
@@ -174,10 +176,12 @@ export default function BuilderScene({
   return (
     <Canvas
       shadows={T.shadows && !mobile}
-      dpr={[1, mobile ? Math.min(1.5, T.dpr) : T.dpr]}
+      dpr={[1, R.dpr]}
+      frameloop={loopMode(true, R.fps)}
       camera={{ position: [0, mobile ? 11.5 : 8.6, mobile ? 7.5 : 7.4], fov: 36 }}
       gl={{ antialias: true, alpha: true }}
     >
+      <FrameCap fps={R.fps} active />
       <FitCamera />
       <Stage shadows={!mobile} envIntensity={0.6} />
       <SushiBox width={BOX_W} depth={BOX_D} openRef={open} divider={DIVIDER}>

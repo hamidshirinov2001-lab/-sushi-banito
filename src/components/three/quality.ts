@@ -57,4 +57,34 @@ export const TIER = {
   low: { dpr: 1, shadows: false, grains: 0, crumbs: 0, shadowRes: 512, sparkles: 0 },
 } as const;
 
-export const tier = () => TIER[getQuality()];
+/** Geometry detail (rice grains, crumbs): thinner on phones, where thousands of instances cost frame time. */
+export const tier = () => {
+  const T = TIER[getQuality()];
+  return isTouchDevice() ? { ...T, grains: Math.min(T.grains, 0.25), crumbs: Math.min(T.crumbs, 0.35) } : T;
+};
+
+/** Phones and tablets (touch-first). Used to pick lighter render settings than desktop. */
+export function isTouchDevice(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.matchMedia('(hover: none) and (pointer: coarse)').matches || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
+/**
+ * Final render settings for one scene.
+ * Phones: no real-time shadow maps, lower pixel ratio, low-res contact shadow, and the frame rate capped
+ * (30 fps, 24 on weak devices) so the main thread stays free for scrolling and taps.
+ */
+export function renderSettings(q: Quality = getQuality()) {
+  const T = TIER[q];
+  const touch = isTouchDevice();
+  return {
+    ...T,
+    touch,
+    dpr: touch ? Math.min(q === 'low' ? 1 : 1.25, T.dpr) : T.dpr,
+    shadows: touch ? false : T.shadows,
+    sparkles: touch ? 0 : T.sparkles,
+    grains: touch ? Math.min(T.grains, 0.25) : T.grains,
+    contactRes: touch ? 256 : q === 'high' ? 1024 : 512,
+    fps: touch ? (q === 'low' ? 24 : 30) : 0, // 0 = uncapped (display rate)
+  };
+}

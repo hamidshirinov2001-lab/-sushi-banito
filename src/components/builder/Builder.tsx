@@ -32,7 +32,8 @@ export function Builder() {
   const products = useCatalog((s) => s.products);
   const byId = useCatalog((s) => s.byId);
   const addBox = useCart((s) => s.addBox);
-  const { notify, setCartOpen } = useUI();
+  const notify = useUI((s) => s.notify);
+  const setCartOpen = useUI((s) => s.setCartOpen);
   const builderCats = categories.filter((c) => c.inBuilder && products.some((p) => p.inBuilder && p.category === c.id));
   const [cat, setCat] = useState<CategoryId>(builderCats[0]?.id ?? 'rolls');
   // add-ons come from the menu (cheapest active product with that look: soy sauce, wasabi, ginger, sauce)
@@ -182,7 +183,7 @@ export function Builder() {
         </aside>
 
         {/* CENTER – 3D box */}
-        <div className="sticky top-[68px] z-20 order-1 h-[42vh] min-w-0 min-h-[300px] overflow-hidden shadow-[0_20px_40px_-10px_#141516] lg:relative lg:top-0 lg:shadow-none rounded-[2rem] border border-ivory/5 bg-[radial-gradient(ellipse_at_50%_60%,#2a1a0e,#121110_70%)] lg:order-2 lg:h-auto">
+        <div className="sticky top-[68px] z-20 order-1 h-[42svh] min-w-0 min-h-[300px] overflow-hidden shadow-[0_20px_40px_-10px_#141516] lg:relative lg:top-0 lg:shadow-none rounded-[2rem] border border-ivory/5 bg-[radial-gradient(ellipse_at_50%_60%,#2a1a0e,#121110_70%)] lg:order-2 lg:h-auto">
           {webgl === true && <BuilderScene pieces={pieces} extras={extras} />}
           {webgl === false && (
             <div className="grid h-full grid-cols-8 content-center gap-1 p-6">
@@ -218,7 +219,7 @@ export function Builder() {
       <AnimatePresence>
         {sheet && (
           <motion.div className="fixed inset-0 z-[60] bg-black/60 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSheet(false)}>
-            <motion.div onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 30, stiffness: 280 }} className="pb-safe absolute inset-x-0 bottom-0 h-[80vh] rounded-t-[2rem] border-t border-ivory/10 bg-ink-800 p-5">
+            <motion.div onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 30, stiffness: 280 }} className="pb-safe absolute inset-x-0 bottom-0 h-[80dvh] rounded-t-[2rem] border-t border-ivory/10 bg-ink-800 p-5">
               <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-ivory/20" />
               <div className="h-[calc(100%-20px)]">{Summary}</div>
             </motion.div>

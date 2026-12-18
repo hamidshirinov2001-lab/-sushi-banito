@@ -107,3 +107,33 @@ html { scroll-behavior: smooth; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- phones & tablets (touch screens): keep scrolling on the compositor, no full-screen effects ---------- */
+@media (hover: none) and (pointer: coarse) {
+  /* the animated film grain is a full-screen layer repainted over everything: skip it */
+  body::before { display: none; }
+  /* live blur behind sticky bars is one of the most expensive effects on Android/iOS while scrolling */
+  .backdrop-blur, .backdrop-blur-sm, .backdrop-blur-md, .backdrop-blur-lg, .backdrop-blur-xl, .backdrop-blur-2xl {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  /* without the blur, sticky bars get a near-solid background so text stays readable */
+  header.backdrop-blur-xl, nav.backdrop-blur-xl, .sticky.backdrop-blur-xl { background-color: rgb(20 21 22 / 0.96) !important; }
+  /* large glows are re-rasterised as cards scroll in; a softer shadow looks the same at phone size */
+  .shadow-glow { box-shadow: 0 6px 18px -8px rgba(246, 118, 38, 0.45); }
+  /* no 300 ms double-tap wait on taps */
+  a, button, [role='button'], input, select, textarea, label { touch-action: manipulation; }
+  /* iOS zooms into inputs with text under 16px */
+  .input, input, select, textarea { font-size: 16px; }
+}
+/* long lists: let the browser skip work for cards far off screen */
+.cv-auto { content-visibility: auto; contain-intrinsic-size: auto 420px; }
+/* scrolling inside drawers and sheets must not scroll the page behind them */
+[role='dialog'], .overscroll-contain { overscroll-behavior: contain; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.menu-fade { animation: fade-up 0.28s ease-out both; }
+/* card tilt only where there is a mouse; on phones every card would otherwise be its own 3D layer */
+@media (hover: hover) {
+  .tilt-3d { transform-style: preserve-3d; }
+  .tilt-3d .tilt-z { transform: translateZ(40px); }
+}

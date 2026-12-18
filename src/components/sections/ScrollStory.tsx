@@ -35,6 +35,8 @@ export function ScrollStory() {
     setWebgl(hasWebGL());
     setMobile(isMobileViewport());
     gsap.registerPlugin(ScrollTrigger);
+    // iOS/Android show and hide the address bar while scrolling; recalculating on every such resize causes jumps
+    ScrollTrigger.config({ ignoreMobileResize: true });
     const el = wrap.current;
     if (!el) return;
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: '120% 0px' });
@@ -63,7 +65,7 @@ export function ScrollStory() {
   }, []);
 
   return (
-    <section ref={wrap} className="relative mt-24 h-[420vh] md:mt-36" aria-label="Sushi Banito hekayəsi">
+    <section ref={wrap} className="relative mt-24 h-[300vh] md:mt-36 md:h-[420vh]" aria-label="Sushi Banito hekayəsi">
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-[radial-gradient(ellipse_at_50%_40%,#22130f_0%,#0b0909_65%)]">
         <div className="absolute inset-0">
           {webgl === true && near && <StoryScene progress={progress} active={active} mobile={mobile} />}

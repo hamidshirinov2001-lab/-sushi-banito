@@ -50,9 +50,17 @@ export function Showcase() {
   useEffect(() => {
     setWebgl(hasWebGL());
     setTouch(window.matchMedia('(pointer: coarse)').matches);
-    const io = new IntersectionObserver(([e]) => { setActive(e.isIntersecting); if (e.isIntersecting) setNear(true); }, { rootMargin: '600px 0px' });
-    if (box.current) io.observe(box.current);
-    return () => io.disconnect();
+    // load the scene a little before it scrolls in, but only render frames while it is actually on screen
+    const pre = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '600px 0px' });
+    const vis = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { threshold: 0.01 });
+    if (box.current) {
+      pre.observe(box.current);
+      vis.observe(box.current);
+    }
+    return () => {
+      pre.disconnect();
+      vis.disconnect();
+    };
   }, []);
 
   if (!items.length) return null;

@@ -8,7 +8,8 @@ import { createPiece, ROLL_HEIGHT } from './sushi';
 import { realMaterials, grainsOn } from './rolls';
 import { SushiBox, FLOOR_Y } from './SushiBox';
 import { CinematicLights } from './CinematicLights';
-import { getQuality, TIER } from './quality';
+import { getQuality, renderSettings } from './quality';
+import { FrameCap, loopMode } from './FrameCap';
 import { canvasTexture } from './textures';
 
 const slateMap = () =>
@@ -243,9 +244,10 @@ function Rig({ progress, mobile }: { progress: P; mobile: boolean }) {
 
 export default function StoryScene({ progress, active, mobile }: { progress: P; active: boolean; mobile: boolean }) {
   const q = getQuality();
-  const T = TIER[q];
+  const T = renderSettings(q);
   return (
-    <Canvas shadows={T.shadows} dpr={[1, mobile ? Math.min(1.5, T.dpr) : T.dpr]} frameloop={active ? 'always' : 'never'} camera={{ position: [0, 5.2, 7.6], fov: mobile ? 46 : 36 }} gl={{ antialias: q !== 'low', alpha: true }}>
+    <Canvas shadows={T.shadows} dpr={[1, T.dpr]} frameloop={loopMode(active, T.fps)} camera={{ position: [0, 5.2, 7.6], fov: mobile ? 46 : 36 }} gl={{ antialias: q !== 'low', alpha: true }}>
+      <FrameCap fps={T.fps} active={active} />
       <fog attach="fog" args={['#0b0909', 12, 26]} />
       <CinematicLights shadows={T.shadows} shadowRes={T.shadowRes} envIntensity={0.55} />
       <Rig progress={progress} mobile={mobile} />
@@ -253,7 +255,7 @@ export default function StoryScene({ progress, active, mobile }: { progress: P; 
       <Ingredients progress={progress} mobile={mobile} />
       <Assembly progress={progress} />
       <SetsBox progress={progress} mobile={mobile} />
-      <ContactShadows position={[0, 0.005, 0]} opacity={0.6} scale={10} blur={2.4} far={3} resolution={512} />
+      <ContactShadows position={[0, 0.005, 0]} opacity={0.6} scale={10} blur={2.4} far={3} resolution={T.contactRes} />
     </Canvas>
   );
 }

@@ -7,7 +7,8 @@ import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import type { VisualKind } from '@/lib/types';
 import { createPiece } from './sushi';
 import { CinematicLights } from './CinematicLights';
-import { getQuality, TIER } from './quality';
+import { getQuality, renderSettings } from './quality';
+import { FrameCap, loopMode } from './FrameCap';
 import { prefersReducedMotion } from './utils';
 
 /** One model on a slate pedestal; swaps with a turn-and-scale transition. */
@@ -77,7 +78,7 @@ function Pedestal() {
 
 export default function ShowcaseScene({ kind, active, zoom, interactive }: { kind: VisualKind; active: boolean; zoom: number; interactive: boolean }) {
   const q = getQuality();
-  const T = TIER[q];
+  const T = renderSettings(q);
   const controls = useRef<OrbitImpl>(null);
   const reduce = prefersReducedMotion();
 
@@ -96,14 +97,15 @@ export default function ShowcaseScene({ kind, active, zoom, interactive }: { kin
     <Canvas
       shadows={T.shadows}
       dpr={[1, T.dpr]}
-      frameloop={active ? 'always' : 'never'}
+      frameloop={loopMode(active, T.fps)}
       camera={{ position: [0, 2.0, 6.0], fov: typeof window !== 'undefined' && window.innerWidth < 768 ? 48 : 34 }}
       gl={{ antialias: q !== 'low', alpha: true }}
     >
+      <FrameCap fps={T.fps} active={active} pauseOnScroll />
       <CinematicLights shadows={T.shadows} shadowRes={T.shadowRes} envIntensity={0.6} />
       <Pedestal />
       <Model kind={kind} />
-      <ContactShadows position={[0, -0.16, 0]} opacity={0.55} scale={6} blur={2.2} far={2} resolution={512} />
+      <ContactShadows position={[0, -0.16, 0]} opacity={0.55} scale={6} blur={2.2} far={2} resolution={T.contactRes} />
       <OrbitControls
         ref={controls as never}
         target={[0, 0.2, 0]}

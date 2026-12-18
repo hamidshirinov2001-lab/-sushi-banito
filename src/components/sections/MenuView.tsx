@@ -2,7 +2,6 @@
 import { ForYou } from './ForYou';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { AnimatePresence, motion } from 'framer-motion';
 import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
 import { useT } from '@/i18n';
@@ -98,15 +97,14 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
       {mounted && list.length === 0 ? (
         <EmptyBox title={favoritesOnly ? 'Hələ seçilmiş məhsul yoxdur' : 'Heç nə tapılmadı'} sub={favoritesOnly ? 'Məhsul kartındakı ♡ düyməsinə basın.' : 'Axtarışı və ya filtri dəyişin.'} />
       ) : (
-        <motion.div layout className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-          <AnimatePresence mode="popLayout">
-            {list.map((p) => (
-              <motion.div key={p.id} layout exit={{ opacity: 0, scale: 0.95 }}>
-                <ProductCard product={p} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
-        </motion.div>
+        // plain grid: animating the layout of ~70 cards on every filter tap blocked phones for ~0.2 s
+        <div key={`${cat}-${onlyBest}-${sort}`} className="menu-fade grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
+          {list.map((p) => (
+            <div key={p.id} className="cv-auto">
+              <ProductCard product={p} />
+            </div>
+          ))}
+        </div>
       )}
 
       {mounted && !favoritesOnly && recentItems.length > 0 && (

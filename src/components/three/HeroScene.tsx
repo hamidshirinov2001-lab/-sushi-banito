@@ -11,7 +11,8 @@ import { createPiece, KIND_LABEL, ROLL_HEIGHT } from './sushi';
 import { shisoTexture } from './textures';
 import { isMobileViewport, KIND_CATEGORY, prefersReducedMotion } from './utils';
 import { CinematicLights, type LightAnim } from './CinematicLights';
-import { degradeQuality, getQuality, TIER } from './quality';
+import { degradeQuality, getQuality, renderSettings } from './quality';
+import { FrameCap, loopMode } from './FrameCap';
 import { playSound } from '@/lib/sound';
 
 const BOX_W = 5.2;
@@ -224,7 +225,8 @@ function HeroContent({ mobile, anim, onLid }: { mobile: boolean; anim: React.Mut
 export default function HeroScene({ active = true, onReady, onIntroText }: { active?: boolean; onReady?: () => void; onIntroText?: () => void }) {
   const [mobile] = useState(() => isMobileViewport());
   const [q, setQ] = useState(getQuality);
-  const T = TIER[q];
+  const T = renderSettings(q);
+  const [fps, setFps] = useState(T.fps);
   const anim = useRef<HeroAnim>({ light: 0, enter: 0, lid: 0, rise: 0, dolly: 0 });
 
   useEffect(() => {
@@ -253,18 +255,27 @@ export default function HeroScene({ active = true, onReady, onIntroText }: { act
   return (
     <Canvas
       shadows={T.shadows}
-      dpr={[1, mobile ? Math.min(1.5, T.dpr) : T.dpr]}
-      frameloop={active ? 'always' : 'never'}
+      dpr={[1, T.dpr]}
+      frameloop={loopMode(active, fps)}
       camera={{ position: [0, 5.4, 11], fov: mobile ? 42 : 34, near: 0.1, far: 60 }}
       gl={{ antialias: q !== 'low', powerPreference: 'high-performance', alpha: true }}
       onCreated={() => onReady?.()}
     >
-      <PerformanceMonitor onDecline={() => { degradeQuality(); setQ(getQuality()); }} flipflops={2} />
+      <FrameCap fps={fps} active={active} pauseOnScroll />
+      <PerformanceMonitor
+        onDecline={() => {
+          degradeQuality();
+          setQ(getQuality());
+          // still struggling on a phone: render fewer frames instead of stalling the page
+          if (T.touch) setFps((f) => Math.max(20, (f || 30) - 6));
+        }}
+        flipflops={3}
+      />
       <fog attach="fog" args={['#0b0909', 14, 32]} />
       <CinematicLights anim={anim} shadows={T.shadows} shadowRes={T.shadowRes} />
       <Rig mobile={mobile} anim={anim} />
       <HeroContent mobile={mobile} anim={anim} onLid={() => playSound('open')} />
-      <ContactShadows position={[0, -0.012, 0]} opacity={0.8} scale={18} blur={2.6} far={5} resolution={q === 'high' ? 1024 : 512} color="#000" />
+      <ContactShadows position={[0, -0.012, 0]} opacity={0.8} scale={18} blur={2.6} far={5} resolution={T.contactRes} color="#000" />
       {T.sparkles > 0 && <Sparkles count={T.sparkles} scale={[9, 5, 6]} position={[0.8, 3, 0]} size={1.6} speed={0.2} color="#ffd9a8" opacity={0.35} />}
     </Canvas>
   );

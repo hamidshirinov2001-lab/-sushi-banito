@@ -13,7 +13,10 @@ import { Badge, Price } from './bits';
 export function ProductCard({ product, large }: { product: Product; large?: boolean }) {
   const t = useT();
   const add = useCart((s) => s.addProduct);
-  const { notify, openQuickView, toggleFavorite } = useUI();
+  // selectors (not the whole store): a toast or cart change must not re-render every card on the page
+  const notify = useUI((s) => s.notify);
+  const openQuickView = useUI((s) => s.openQuickView);
+  const toggleFavorite = useUI((s) => s.toggleFavorite);
   const fav = useUI((s) => s.favorites.includes(product.id));
   const ref = useRef<HTMLDivElement>(null);
 
@@ -33,7 +36,6 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
 
   return (
     <motion.div
-      layout
       initial={{ opacity: 0, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-40px' }}
@@ -43,11 +45,10 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
         ref={ref}
         onPointerMove={onMove}
         onPointerLeave={onLeave}
-        className="card group relative flex h-full flex-col overflow-hidden p-4 transition-[transform,border-color] duration-300 ease-out hover:border-sushi/30 md:p-5"
-        style={{ transformStyle: 'preserve-3d' }}
+        className="tilt-3d card group relative flex h-full flex-col overflow-hidden p-4 transition-[transform,border-color] duration-300 ease-out hover:border-sushi/30 md:p-5"
       >
         <div
-          className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+          className="pointer-events-none absolute inset-0 hidden opacity-0 transition-opacity [@media(hover:hover)]:block duration-300 group-hover:opacity-100"
           style={{ background: 'radial-gradient(400px circle at var(--gx,50%) var(--gy,50%), rgba(246,118,38,.12), transparent 60%)' }}
         />
         <div className="absolute left-4 top-4 z-10 flex flex-wrap gap-1.5">
@@ -63,8 +64,8 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
           {fav ? '♥' : '♡'}
         </button>
         <button onClick={() => openQuickView(product.id)} className={cx('relative mx-auto mt-6 block w-full', large ? 'aspect-[4/3]' : 'aspect-square')} aria-label={product.name}>
-          <div className="absolute inset-x-10 bottom-2 h-6 rounded-full bg-sushi/20 blur-2xl transition group-hover:bg-sushi/35" />
-          <div className="relative h-full w-full transition duration-500 group-hover:scale-[1.06]" style={{ transform: 'translateZ(40px)' }}>
+          <div className="absolute inset-x-10 bottom-2 hidden h-6 rounded-full bg-sushi/20 blur-2xl transition group-hover:bg-sushi/35 [@media(hover:hover)]:block" />
+          <div className="tilt-z relative h-full w-full transition duration-500 group-hover:scale-[1.06]">
             <ProductImage product={product} />
           </div>
         </button>
