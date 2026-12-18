@@ -1,7 +1,16 @@
 import type { Metadata, Viewport } from 'next';
+// self-hosted fonts (no third-party request; only the glyph ranges a page uses are downloaded)
+import '@fontsource/inter/500.css';
+import '@fontsource/inter/600.css';
+import '@fontsource/inter/700.css';
+import '@fontsource/montserrat/600.css';
+import '@fontsource/montserrat/700.css';
+import '@fontsource/montserrat/900.css';
 import './globals.css';
 import { Providers } from '@/components/ui/Providers';
 import { Cursor } from '@/components/ui/Cursor';
+import { PageViews } from '@/components/ui/PageViews';
+import { ScrollProgress, OfflineNotice, SkipLink } from '@/components/ui/SiteChrome';
 import { Header } from '@/components/ui/Header';
 import { BottomNav } from '@/components/ui/BottomNav';
 import { Footer } from '@/components/ui/Footer';
@@ -63,22 +72,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="az">
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Montserrat:ital,wght@0,500;0,600;0,700;0,800;0,900;1,700;1,800&family=Noto+Serif+JP:wght@400;600&display=swap"
-        />
+        <link rel="preload" href="/fonts/montserrat-latin-800-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/montserrat-latin-ext-800-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       </head>
       <body className="font-sans">
+        <SkipLink />
         <Providers>
+          <ScrollProgress />
           <Header />
-          <main className="min-h-screen pb-24 md:pb-0">{children}</main>
+          <main id="main" tabIndex={-1} className="min-h-screen pb-24 outline-none md:pb-0">{children}</main>
           <Footer />
           <BottomNav />
           <Cursor />
+          <OfflineNotice />
+          <PageViews />
         </Providers>
       </body>
     </html>

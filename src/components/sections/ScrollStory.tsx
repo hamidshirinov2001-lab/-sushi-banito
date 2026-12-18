@@ -27,6 +27,7 @@ export function ScrollStory() {
   const [active, setActive] = useState(false);
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [mobile, setMobile] = useState(false);
+  const [near, setNear] = useState(false); // mount the 3D scene only when the visitor approaches it
   const products = useCatalog((s) => s.products);
   const sets = useMemo(() => products.filter((p) => p.category === 'sets').sort((a, b) => (b.pieces > 0 ? 1 : 0) - (a.pieces > 0 ? 1 : 0) || a.sort - b.sort).slice(0, 3), [products]);
 
@@ -36,6 +37,8 @@ export function ScrollStory() {
     gsap.registerPlugin(ScrollTrigger);
     const el = wrap.current;
     if (!el) return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); io.disconnect(); } }, { rootMargin: '120% 0px' });
+    io.observe(el);
     let last = 0;
     const st = ScrollTrigger.create({
       trigger: el,
@@ -53,14 +56,17 @@ export function ScrollStory() {
       },
       onToggle: (self) => setActive(self.isActive),
     });
-    return () => st.kill();
+    return () => {
+      st.kill();
+      io.disconnect();
+    };
   }, []);
 
   return (
     <section ref={wrap} className="relative mt-24 h-[420vh] md:mt-36" aria-label="Sushi Banito hekayəsi">
       <div className="sticky top-0 h-[100svh] overflow-hidden bg-[radial-gradient(ellipse_at_50%_40%,#22130f_0%,#0b0909_65%)]">
         <div className="absolute inset-0">
-          {webgl === true && <StoryScene progress={progress} active={active} mobile={mobile} />}
+          {webgl === true && near && <StoryScene progress={progress} active={active} mobile={mobile} />}
           {webgl === false && (
             <div className="grid h-full place-items-center">
               {sets[0] && <ProductImage product={sets[0]} className="h-[50vh] w-auto object-contain" />}

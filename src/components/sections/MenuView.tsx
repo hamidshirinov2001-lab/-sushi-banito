@@ -1,4 +1,5 @@
 'use client';
+import { ForYou } from './ForYou';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -64,6 +65,8 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
         <p className="eyebrow mb-3">{favoritesOnly ? t.nav.favorites : 'Sushi Banito'}</p>
         <h1 className="h-display text-5xl md:text-7xl">{favoritesOnly ? 'Seçilmişlər' : 'Menyu'}</h1>
       </div>
+
+      {!favoritesOnly && <ForYou />}
 
       {/* controls */}
       <div className="sticky top-[68px] z-30 -mx-5 mb-8 border-b border-ivory/5 bg-ink/85 px-5 py-4 backdrop-blur-xl md:top-[72px] md:mx-0 md:rounded-2xl md:border md:px-4">

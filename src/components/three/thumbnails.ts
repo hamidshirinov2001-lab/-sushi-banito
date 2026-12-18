@@ -15,7 +15,7 @@ function init() {
   if (renderer) return renderer;
   const canvas = document.createElement('canvas');
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
-  renderer.setSize(480, 480, false);
+  renderer.setSize(600, 600, false);
   renderer.setPixelRatio(1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;

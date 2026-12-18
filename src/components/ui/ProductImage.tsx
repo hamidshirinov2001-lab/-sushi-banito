@@ -1,42 +1,44 @@
 'use client';
-import { useEffect, useState } from 'react';
-import type { Product } from '@/lib/types';
+import { useState } from 'react';
+import type { Product, VisualKind } from '@/lib/types';
 import { SushiSvg } from '@/components/three/SushiSvg';
-import { hasWebGL } from '@/components/three/utils';
 import { cx } from '@/lib/format';
 
+const STATIC: VisualKind[] = [
+  'philadelphia', 'california', 'cheese', 'maki', 'hot-crab', 'hot-chicken', 'hot-salmon', 'dragon', 'tempura-shrimp', 'burger',
+  'drink', 'soy', 'wasabi', 'ginger', 'sauce', 'noodles', 'nigiri', 'edamame', 'snack',
+];
+
+/** Pre-rendered (build-time) WebP of the 3D model: no WebGL work on the visitor's device. */
+export function thumbUrl(product: Pick<Product, 'id' | 'visual'>) {
+  if (product.visual === 'set') {
+    const h = [...product.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    return `/thumbs/set-v${h % 6}.webp`;
+  }
+  return STATIC.includes(product.visual) ? `/thumbs/${product.visual}.webp` : null;
+}
+
 /**
- * Uses the uploaded product photo when available (admin → Məhsullar → Şəkil yüklə).
- * Otherwise renders a realistic preview from the procedural 3D model.
+ * Uses the uploaded product photo when available (admin → Məhsullar → Şəkil yüklə),
+ * otherwise the pre-rendered 3D image of its model, otherwise a vector illustration.
  */
-export function ProductImage({ product, className }: { product: Product; className?: string }) {
-  const [src, setSrc] = useState<string | null>(product.imageUrl || null);
+export function ProductImage({ product, className, priority = false }: { product: Product; className?: string; priority?: boolean }) {
   const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (product.imageUrl) {
-      setSrc(product.imageUrl);
-      return;
-    }
-    let alive = true;
-    if (!hasWebGL()) {
-      setFailed(true);
-      return;
-    }
-    import('@/components/three/thumbnails').then(({ getThumbnail }) =>
-      getThumbnail(product.visual, product.visual === 'set' ? product.id : '').then((url) => {
-        if (!alive) return;
-        if (url) setSrc(url);
-        else setFailed(true);
-      })
-    );
-    return () => {
-      alive = false;
-    };
-  }, [product.imageUrl, product.visual, product.id]);
-
-  if (failed && !product.imageUrl) return <SushiSvg kind={product.visual} className={cx('h-full w-full p-6', className)} />;
-  if (!src) return <div className={cx('shimmer h-full w-full rounded-2xl', className)} />;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt={product.name} loading="lazy" className={cx('h-full w-full object-contain', product.imageUrl && 'object-cover', className)} />;
+  const src = product.imageUrl || thumbUrl(product);
+  if (!src || failed) return <SushiSvg kind={product.visual} className={cx('h-full w-full p-6', className)} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={product.name}
+      width={600}
+      height={600}
+      loading={priority ? 'eager' : 'lazy'}
+      decoding="async"
+      // @ts-expect-error fetchpriority is a valid HTML attribute
+      fetchpriority={priority ? 'high' : 'auto'}
+      onError={() => setFailed(true)}
+      className={cx('h-full w-full object-contain', product.imageUrl && 'object-cover', className)}
+    />
+  );
 }

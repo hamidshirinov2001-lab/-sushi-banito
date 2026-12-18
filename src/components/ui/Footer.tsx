@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCatalog } from '@/store/catalog';
+import { PrivacyToggle } from './PrivacyToggle';
 
 export function Footer() {
   const pathname = usePathname();
@@ -37,11 +38,13 @@ export function Footer() {
             <li><Link href="/menu" className="hover:text-sushi">Menyu</Link></li>
             <li><Link href="/builder" className="hover:text-sushi">Öz qutunu qur</Link></li>
             <li><Link href="/track" className="hover:text-sushi">Sifarişimi izlə</Link></li>
+            <li><Link href="/orders" className="hover:text-sushi">Sifarişlərim</Link></li>
           </ul>
         </div>
       </div>
       <div className="container-x mt-14 flex flex-col justify-between gap-3 text-xs text-ivory-400/70 md:flex-row">
         <span>© {new Date().getFullYear()} Sushi Banito. Bütün hüquqlar qorunur.</span>
+        <PrivacyToggle />
         <span>Sushi çatdırılması Bakı · Sushi sifarişi · Sushi Baku</span>
       </div>
     </footer>

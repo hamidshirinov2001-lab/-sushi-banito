@@ -50,12 +50,29 @@ export function Products({ sb }: { sb: SB }) {
 
   const upload = async (file: File) => {
     if (!edit) return;
+    if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) return setErr('Yalnız JPG, PNG, WebP və ya AVIF şəkil yükləyin');
+    if (file.size > 15 * 1024 * 1024) return setErr('Şəkil çox böyükdür (maks. 15 MB)');
     setBusy(true);
-    const ext = file.name.split('.').pop() || 'jpg';
-    const path = `products/${edit.id || slugify(edit.name) || 'item'}-${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from(PRODUCT_BUCKET).upload(path, file, { cacheControl: '31536000', upsert: true, contentType: file.type });
+    setErr(null);
+    // shrink to max 1200px WebP in the browser: faster menu, smaller storage (falls back to the original file)
+    let body: Blob = file;
+    let type = file.type;
+    try {
+      const bmp = await createImageBitmap(file);
+      const k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k);
+      c.height = Math.round(bmp.height * k);
+      c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+      const webp = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.84));
+      if (webp && webp.type === 'image/webp' && webp.size < file.size) { body = webp; type = 'image/webp'; }
+    } catch {}
+    if (body.size > 5 * 1024 * 1024) { setBusy(false); return setErr('Şəkil 5 MB-dan böyükdür, kiçildin və yenidən yükləyin'); }
+    const ext = { 'image/webp': 'webp', 'image/png': 'png', 'image/avif': 'avif' }[type] ?? 'jpg';
+    const path = `products/${slugify(edit.id || edit.name) || 'item'}-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from(PRODUCT_BUCKET).upload(path, body, { cacheControl: '31536000', upsert: true, contentType: type });
     setBusy(false);
-    if (error) return setErr(error.message);
+    if (error) return setErr('Şəkil yüklənmədi. Yenidən cəhd edin.');
     const { data } = sb.storage.from(PRODUCT_BUCKET).getPublicUrl(path);
     setEdit({ ...edit, imageUrl: data.publicUrl });
   };

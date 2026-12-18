@@ -44,12 +44,13 @@ export function Showcase() {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [active, setActive] = useState(false);
   const [touch, setTouch] = useState(false);
+  const [near, setNear] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setWebgl(hasWebGL());
     setTouch(window.matchMedia('(pointer: coarse)').matches);
-    const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { rootMargin: '200px' });
+    const io = new IntersectionObserver(([e]) => { setActive(e.isIntersecting); if (e.isIntersecting) setNear(true); }, { rootMargin: '600px 0px' });
     if (box.current) io.observe(box.current);
     return () => io.disconnect();
   }, []);
@@ -110,7 +111,8 @@ export function Showcase() {
 
         <div ref={box} className="relative order-1 aspect-square w-full md:order-2 md:aspect-[5/4]">
           <div className="absolute inset-[12%] rounded-full bg-[radial-gradient(circle,rgba(255,214,170,.16),transparent_65%)]" />
-          {webgl === true && <ShowcaseScene kind={p.visual} active={active} zoom={zoom} interactive={!touch} />}
+          {webgl === true && near && <ShowcaseScene kind={p.visual} active={active} zoom={zoom} interactive={!touch} />}
+          {webgl === true && !near && <div className="absolute inset-[10%]"><ProductImage product={p} /></div>}
           {webgl === false && (
             <div className="absolute inset-[10%]">
               <ProductImage product={p} className="h-full w-full object-contain" />

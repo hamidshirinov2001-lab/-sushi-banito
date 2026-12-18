@@ -46,12 +46,43 @@ function Login({ onError }: { onError?: string | null }) {
   const [password, setPassword] = useState('');
   const [err, setErr] = useState<string | null>(onError ?? null);
   const [busy, setBusy] = useState(false);
+  const [info, setInfo] = useState<string | null>(null);
+  // local brute-force brake on top of Supabase's server-side auth rate limits
+  const lockKey = 'banito-admin-lock';
+  const lockedFor = () => {
+    try {
+      const v = JSON.parse(localStorage.getItem(lockKey) || '{"n":0,"until":0}');
+      return Math.max(0, Math.ceil((v.until - Date.now()) / 1000));
+    } catch {
+      return 0;
+    }
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const wait = lockedFor();
+    if (wait) return setErr(`Çox səhv cəhd. ${wait} saniyə sonra yenidən yoxlayın.`);
     setBusy(true);
-    const { error } = await sb.auth.signInWithPassword({ email, password });
+    setInfo(null);
+    const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
-    if (error) setErr('E-poçt və ya şifrə yanlışdır');
+    if (!error) {
+      localStorage.removeItem(lockKey);
+      return;
+    }
+    let n = 0;
+    try {
+      n = (JSON.parse(localStorage.getItem(lockKey) || '{"n":0}').n || 0) + 1;
+    } catch {}
+    localStorage.setItem(lockKey, JSON.stringify(n >= 5 ? { n: 0, until: Date.now() + 120_000 } : { n, until: 0 }));
+    setErr(/rate|too many/i.test(error.message) ? 'Çox cəhd edildi. Bir az sonra yenidən yoxlayın.' : 'E-poçt və ya şifrə yanlışdır');
+  };
+  const reset = async () => {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Şifrəni bərpa etmək üçün əvvəlcə e-poçtu yazın');
+    setBusy(true);
+    await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/admin` });
+    setBusy(false);
+    setErr(null);
+    setInfo('Əgər bu e-poçt qeydiyyatdadırsa, şifrə bərpası linki göndərildi.');
   };
   return (
     <div className="grid min-h-screen place-items-center p-6">
@@ -60,8 +91,39 @@ function Login({ onError }: { onError?: string | null }) {
         <h1 className="font-display text-3xl">Admin giriş</h1>
         <div><label className="label" htmlFor="em">E-poçt</label><input id="em" type="email" autoComplete="username" className="input" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
         <div><label className="label" htmlFor="pw">Şifrə</label><input id="pw" type="password" autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-        {err && <p className="text-sm text-shu">{err}</p>}
+        {err && <p role="alert" className="text-sm text-shu-400">{err}</p>}
+        {info && <p role="status" className="text-sm text-leaf">{info}</p>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? '…' : 'Daxil ol'}</button>
+        <button type="button" className="w-full text-center text-sm text-ivory-400 underline-offset-4 hover:underline" onClick={reset} disabled={busy}>Şifrəni unutmusunuz?</button>
+      </form>
+    </div>
+  );
+}
+
+function NewPassword({ onDone }: { onDone: () => void }) {
+  const sb = getSupabase()!;
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pw.length < 10) return setErr('Şifrə ən azı 10 simvol olmalıdır');
+    if (pw !== pw2) return setErr('Şifrələr eyni deyil');
+    setBusy(true);
+    const { error } = await sb.auth.updateUser({ password: pw });
+    setBusy(false);
+    if (error) return setErr('Şifrə yenilənmədi. Linki yenidən istəyin.');
+    onDone();
+  };
+  return (
+    <div className="grid min-h-screen place-items-center p-6">
+      <form onSubmit={save} className="w-full max-w-sm space-y-4 rounded-3xl border border-ivory/10 bg-ink-800 p-8">
+        <h1 className="font-display text-3xl">Yeni şifrə</h1>
+        <div><label className="label" htmlFor="np1">Yeni şifrə</label><input id="np1" type="password" autoComplete="new-password" className="input" value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
+        <div><label className="label" htmlFor="np2">Təkrar</label><input id="np2" type="password" autoComplete="new-password" className="input" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></div>
+        {err && <p role="alert" className="text-sm text-shu-400">{err}</p>}
+        <button className="btn-primary w-full" disabled={busy}>{busy ? '…' : 'Yadda saxla'}</button>
       </form>
     </div>
   );
@@ -72,12 +134,27 @@ export function AdminApp() {
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>('orders');
   const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
+  const [recovery, setRecovery] = useState(false);
   const sb = getSupabase();
+
+  // sign out automatically after 30 minutes without activity
+  useEffect(() => {
+    if (!sb || !session) return;
+    let last = Date.now();
+    const bump = () => { last = Date.now(); };
+    const evs = ['pointerdown', 'keydown', 'scroll'] as const;
+    evs.forEach((e) => window.addEventListener(e, bump, { passive: true }));
+    const t = setInterval(() => { if (Date.now() - last > 30 * 60_000) sb.auth.signOut(); }, 30_000);
+    return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, bump)); };
+  }, [sb, session]);
 
   useEffect(() => {
     if (!sb) return;
     sb.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data } = sb.auth.onAuthStateChange((e, s) => {
+      setSession(s);
+      if (e === 'PASSWORD_RECOVERY') setRecovery(true);
+    });
     return () => data.subscription.unsubscribe();
   }, [sb]);
 
@@ -91,6 +168,7 @@ export function AdminApp() {
   if (!isSupabaseConfigured || !sb) return <NotConfigured />;
   if (session === undefined) return <div className="grid min-h-screen place-items-center"><div className="shimmer h-20 w-60 rounded-2xl" /></div>;
   if (!session) return <Login />;
+  if (recovery) return <NewPassword onDone={() => setRecovery(false)} />;
   if (isAdmin === null) return <div className="grid min-h-screen place-items-center text-ivory-400">Yoxlanılır…</div>;
   if (!isAdmin)
     return (

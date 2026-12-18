@@ -16,7 +16,7 @@ function Toast() {
     return () => clearTimeout(t);
   }, [toast, notify]);
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[80] flex justify-center md:bottom-8">
+    <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[148px] z-[80] flex justify-center md:bottom-8">
       <AnimatePresence>
         {toast && (
           <motion.div

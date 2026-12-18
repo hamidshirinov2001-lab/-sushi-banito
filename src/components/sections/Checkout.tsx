@@ -1,10 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useCart } from '@/store/cart';
 import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
+import { track } from '@/lib/analytics';
 import { useCartView } from '@/lib/useCartView';
 import { useT } from '@/i18n';
 import { money, normalizePhone, cx } from '@/lib/format';
@@ -27,8 +28,12 @@ export function Checkout() {
   const branches = useCatalog((s) => s.branches);
   const { zoneId, setZone, branchId, setBranch, clear } = useCart();
   const setLastOrder = useUI((s) => s.setLastOrder);
+  const addOrder = useUI((s) => s.addOrder);
+  useEffect(() => track('checkout_start'), []);
   const [mounted, setMounted] = useState(false);
   const [busy, setBusy] = useState(false);
+  // one idempotency key per checkout attempt: a double tap or a retry after a network error never creates a second order
+  const clientRef = useRef<string>('');
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof CheckoutForm, string>>>({});
   const [form, setForm] = useState<CheckoutForm>({ name: '', phone: '', address: '', apartment: '', zoneId: '', branchId: '', notes: '', payment: 'cash' });
@@ -47,7 +52,15 @@ export function Checkout() {
     }
   }, [branchId, branches, setBranch]);
 
+  // real-time validation: a field is checked when the visitor leaves it, and re-checked while they fix it
+  const check = (k: 'name' | 'phone' | 'address', v: string) =>
+    k === 'name' ? (v.trim().length < 2 ? t.checkout.required : undefined)
+    : k === 'phone' ? (normalizePhone(v) ? undefined : t.checkout.phoneBad)
+    : v.trim().length < 4 ? t.checkout.required : undefined;
+  const blur = (k: 'name' | 'phone' | 'address') => () => setErrors((er) => ({ ...er, [k]: check(k, form[k]) }));
   const set = (k: keyof CheckoutForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const v = e.target.value;
+    if ((k === 'name' || k === 'phone' || k === 'address') && errors[k]) setErrors((er) => ({ ...er, [k]: check(k, v) }));
     setForm((f) => ({ ...f, [k]: e.target.value }));
     setErrors((er) => ({ ...er, [k]: undefined }));
   };
@@ -66,7 +79,13 @@ export function Checkout() {
     if (!zoneId) er.zoneId = t.checkout.required;
     if (!branchId) er.branchId = t.checkout.required;
     setErrors(er);
-    if (Object.keys(er).length || !phone) return;
+    if (Object.keys(er).length || !phone) {
+      const first = (['name', 'phone', 'address', 'zoneId'] as const).find((k) => er[k]);
+      if (first) document.getElementById(first === 'zoneId' ? 'zone' : first)?.focus();
+      return;
+    }
+    if (busy) return;
+    if (!clientRef.current) clientRef.current = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}-0000-4000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
 
     const sb = getSupabase();
     // without a database the order goes by WhatsApp: open the window synchronously (avoids popup blockers)
@@ -90,6 +109,7 @@ export function Checkout() {
           items: flattenForOrder(lines),
           payment: form.payment,
           channel: 'site',
+          client_ref: clientRef.current,
         },
       });
       if (rpcError) {
@@ -109,8 +129,15 @@ export function Checkout() {
           invalid_name: 'Adınızı yazın.',
           invalid_address: 'Ünvanı yazın.',
           empty_order: 'Səbət boşdur.',
+          rate_limited: 'Qısa müddətdə çox sifariş cəhdi oldu. Bir neçə dəqiqə sonra yenidən yoxlayın və ya bizə zəng edin.',
         };
-        setError(msg[code] ?? `Sifariş sistemdə qeydə alınmadı (${code}). Yenidən cəhd edin və ya bizə zəng edin: ${siteConfig.phoneDisplay}`);
+        // network failure: the same key is reused on retry, so the server returns the order if it was already created
+        if (/fetch|network|Failed to/i.test(code)) {
+          setError(`Bağlantı xətası — internetinizi yoxlayıb yenidən basın (sifariş təkrarlanmayacaq) və ya zəng edin: ${siteConfig.phoneDisplay}`);
+          return;
+        }
+        setError(msg[code] ?? `Sifariş qeydə alınmadı. Yenidən cəhd edin və ya bizə zəng edin: ${siteConfig.phoneDisplay}`);
+        console.warn('[order]', code);
         return;
       }
       orderNumber = data.order_number;
@@ -125,6 +152,10 @@ export function Checkout() {
       localStorage.setItem(FORM_KEY, JSON.stringify({ name: form.name, phone: form.phone, address: form.address, apartment: form.apartment }));
     } catch {}
     setLastOrder({ message, url, orderNumber, saved, trackToken, at: Date.now() });
+    // order history lives only on this device (no customer accounts): used for "Sifarişlərim" and repeat orders
+    addOrder({ token: trackToken, number: orderNumber, at: Date.now(), total: finalTotals.total, lines: JSON.parse(JSON.stringify(lines)) });
+    if (saved) track('order_placed');
+    clientRef.current = '';
     clear();
     if (trackToken) {
       // the receipt goes to the chosen branch automatically; the customer follows it live
@@ -145,7 +176,8 @@ export function Checkout() {
       </div>
     );
 
-  const Err = ({ k }: { k: keyof CheckoutForm }) => (errors[k] ? <p className="mt-1 text-xs text-shu">{errors[k]}</p> : null);
+  const Err = ({ k }: { k: keyof CheckoutForm }) => (errors[k] ? <p id={`err-${k}`} role="alert" className="mt-1 text-xs text-shu-400">{errors[k]}</p> : null);
+  const aria = (k: keyof CheckoutForm) => ({ 'aria-invalid': Boolean(errors[k]) || undefined, 'aria-describedby': errors[k] ? `err-${k}` : undefined, 'aria-required': true });
 
   return (
     <div className="container-x pb-32 pt-28 md:pt-36">
@@ -156,17 +188,17 @@ export function Checkout() {
           <section className="card grid gap-4 p-6 md:grid-cols-2 md:p-8">
             <div>
               <label className="label" htmlFor="name">{t.checkout.name} *</label>
-              <input id="name" className="input" autoComplete="name" value={form.name} onChange={set('name')} />
+              <input id="name" className="input" autoComplete="name" enterKeyHint="next" value={form.name} onChange={set('name')} onBlur={blur('name')} {...aria('name')} />
               <Err k="name" />
             </div>
             <div>
               <label className="label" htmlFor="phone">{t.checkout.phone} *</label>
-              <input id="phone" className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="+994 50 000 00 00" value={form.phone} onChange={set('phone')} />
+              <input id="phone" className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="+994 50 000 00 00" enterKeyHint="next" value={form.phone} onChange={set('phone')} onBlur={blur('phone')} {...aria('phone')} />
               <Err k="phone" />
             </div>
             <div className="md:col-span-2">
               <label className="label" htmlFor="address">{t.checkout.address} *</label>
-              <input id="address" className="input" autoComplete="street-address" placeholder="Küçə, ev" value={form.address} onChange={set('address')} />
+              <input id="address" className="input" autoComplete="street-address" placeholder="Küçə, ev" enterKeyHint="next" value={form.address} onChange={set('address')} onBlur={blur('address')} {...aria('address')} />
               <Err k="address" />
             </div>
             <div>
@@ -175,7 +207,7 @@ export function Checkout() {
             </div>
             <div>
               <label className="label" htmlFor="zone">{t.checkout.zone} *</label>
-              <select id="zone" className="input" value={zoneId} onChange={(e) => { setZone(e.target.value); setErrors((er) => ({ ...er, zoneId: undefined })); }}>
+              <select id="zone" className="input" {...aria('zoneId')} value={zoneId} onChange={(e) => { setZone(e.target.value); setErrors((er) => ({ ...er, zoneId: undefined })); }}>
                 <option value="">{t.checkout.zonePick}</option>
                 {zones.map((z) => (
                   <option key={z.id} value={z.id}>{z.name} — {z.fee === 0 ? t.common.free : money(z.fee)}</option>
@@ -193,7 +225,7 @@ export function Checkout() {
             <p className="label">Ödəniş üsulu *</p>
             <div className="grid gap-3 sm:grid-cols-3">
               {(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((k) => (
-                <button type="button" key={k} onClick={() => setForm((f) => ({ ...f, payment: k }))} className={cx('rounded-2xl border p-4 text-left transition', form.payment === k ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
+                <button type="button" key={k} aria-pressed={form.payment === k} onClick={() => setForm((f) => ({ ...f, payment: k }))} className={cx('rounded-2xl border p-4 text-left transition', form.payment === k ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
                   <p className="font-medium">{k === 'cash' ? '💵' : k === 'card' ? '💳' : '📲'} {PAYMENT_LABEL[k]}</p>
                   <p className="mt-1 text-xs text-ivory-400">{k === 'cash' ? 'Kuryerə nağd ödəyin' : k === 'card' ? 'Kuryerdə kartla ödəniş' : 'Operator köçürmə məlumatını göndərəcək'}</p>
                 </button>

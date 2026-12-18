@@ -1,4 +1,5 @@
 'use client';
+import type { CartLine } from '@/lib/types';
 import { AnimatedPrice } from './AnimatedPrice';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
@@ -23,7 +24,25 @@ export function CartDrawer() {
   const setZone = useCart((s) => s.setZone);
   const zoneId = useCart((s) => s.zoneId);
   const [mounted, setMounted] = useState(false);
+  const [undo, setUndo] = useState<{ line: CartLine; title: string } | null>(null);
   useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 6000);
+    return () => clearTimeout(t);
+  }, [undo]);
+  const removeWithUndo = (key: string, title: string) => {
+    const line = useCart.getState().lines.find((l) => l.key === key);
+    remove(key);
+    if (line) setUndo({ line, title });
+  };
+  // Escape closes the drawer (keyboard users)
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, setOpen]);
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : '';
   }, [open]);
@@ -55,6 +74,20 @@ export function CartDrawer() {
               </button>
             </div>
 
+                  {undo && (
+                    <div role="status" className="mx-6 mt-4 flex items-center justify-between gap-3 rounded-2xl border border-ivory/10 bg-ink-700 px-4 py-2.5 text-sm">
+                      <span className="text-ivory-200">{undo.title} çıxarıldı</span>
+                      <button
+                        className="font-semibold text-sushi"
+                        onClick={() => {
+                          useCart.setState((st) => ({ lines: [...st.lines, undo.line] }));
+                          setUndo(null);
+                        }}
+                      >
+                        Geri qaytar
+                      </button>
+                    </div>
+                  )}
             {views.length === 0 ? (
               <EmptyBox title={t.cart.empty} sub={t.cart.emptySub}>
                 <div className="mt-6 flex gap-3">
@@ -85,7 +118,7 @@ export function CartDrawer() {
                         <div className="min-w-0 flex-1">
                           <div className="flex justify-between gap-2">
                             <p className="truncate font-medium">{v.title}</p>
-                            <button onClick={() => remove(v.key)} className="text-xs text-ivory-400 hover:text-shu">
+                            <button onClick={() => removeWithUndo(v.key, v.title)} aria-label={`${v.title} — səbətdən çıxar`} className="text-xs text-ivory-400 hover:text-shu">
                               {t.common.remove}
                             </button>
                           </div>

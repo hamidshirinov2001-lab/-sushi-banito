@@ -63,6 +63,7 @@ export function Analytics({ sb, branches }: { sb: SB; branches: { id: string; na
         <Stat label="Unikal müştəri" value={String(s.customers)} />
         <Stat label="Ləğv edilənlər" value="xaric" sub="Hesablamalara daxil deyil" />
       </div>
+      <Behaviour sb={sb} range={range} />
       <Panel
         title="Satış dinamikası"
         actions={(['day', 'week', 'month'] as Gran[]).map((g) => (
@@ -90,5 +91,35 @@ export function Analytics({ sb, branches }: { sb: SB; branches: { id: string; na
         </Panel>
       </div>
     </div>
+  );
+}
+
+/** Visitor behaviour from the site's own anonymous events (counted only since tracking went live; opted-out visitors are not counted). */
+function Behaviour({ sb, range }: { sb: SB; range: number }) {
+  const m = useQuery<any>(async () => sb.rpc('site_metrics', { p_days: range }), [range]);
+  const d = m.data;
+  const pct = (v: any) => (v === null || v === undefined ? '—' : `${v}%`);
+  const dur = (sec: number) => (sec >= 60 ? `${Math.floor(sec / 60)} dəq ${Math.round(sec % 60)} san` : `${Math.round(sec)} san`);
+  return (
+    <Panel title="Ziyarətçi davranışı">
+      <ErrorNote error={m.error} />
+      {!d ? (
+        <div className="shimmer h-24 rounded-2xl" />
+      ) : !d.sessions ? (
+        <p className="text-sm text-ivory-400">Bu dövr üçün hələ məlumat yoxdur. Saytda anonim sayğac yenicə işə düşüb, rəqəmlər ziyarətlər oldukca görünəcək.</p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Ziyarətçilər" value={String(d.visitors)} sub={`${d.new_visitors} yeni · ${d.returning_visitors} geri qayıdan`} />
+          <Stat label="Ziyarətlər" value={String(d.sessions)} sub={`Orta: ${dur(Number(d.avg_session_seconds))}`} />
+          <Stat label="Məhsul baxışı / ziyarət" value={String(d.product_views_per_session)} />
+          <Stat label="Səbətə əlavə" value={pct(d.add_to_cart_rate)} sub="Ziyarətlərin payı" />
+          <Stat label="Checkout başlanğıcı" value={String(d.checkout_starts)} />
+          <Stat label="Checkout tamamlanma" value={pct(d.checkout_completion_rate)} />
+          <Stat label="Səbəti yarımçıq qoyma" value={pct(d.cart_abandonment_rate)} />
+          <Stat label="Təkrar alış (müştəri)" value={pct(d.repeat_purchase_rate)} sub={`${d.customers_with_orders} müştəri sifariş verib`} />
+        </div>
+      )}
+      <p className="mt-4 text-xs text-ivory-400">Mənbə: saytın öz anonim sayğacı (cookie, IP, şəxsi məlumat yoxdur). Statistikadan imtina edən ziyarətçilər sayılmır, ona görə rəqəmlər real trafikdən bir qədər az ola bilər.</p>
+    </Panel>
   );
 }

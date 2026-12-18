@@ -1,6 +1,10 @@
 'use client';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import type { CartLine } from '@/lib/types';
+import { track } from '@/lib/analytics';
+
+export interface PastOrder { token: string | null; number: number | null; at: number; total: number; lines: CartLine[] }
 
 interface UIState {
   cartOpen: boolean;
@@ -15,6 +19,11 @@ interface UIState {
   toggleFavorite: (id: string) => void;
   pushRecent: (id: string) => void;
   setLastOrder: (o: UIState['lastOrder']) => void;
+  orders: PastOrder[];
+  addOrder: (o: PastOrder) => void;
+  removeOrder: (at: number) => void;
+  analyticsOff: boolean;
+  setAnalyticsOff: (v: boolean) => void;
 }
 
 export const useUI = create<UIState>()(
@@ -28,12 +37,17 @@ export const useUI = create<UIState>()(
       lastOrder: null,
       setCartOpen: (cartOpen) => set({ cartOpen }),
       openQuickView: (id) =>
-        set((s) => ({ quickView: id, recent: id ? [id, ...s.recent.filter((r) => r !== id)].slice(0, 8) : s.recent })),
+        set((s) => (id && track('product_view', id), { quickView: id, recent: id ? [id, ...s.recent.filter((r) => r !== id)].slice(0, 8) : s.recent })),
       notify: (text) => set({ toast: { id: Date.now(), text } }),
       toggleFavorite: (id) => set((s) => ({ favorites: s.favorites.includes(id) ? s.favorites.filter((f) => f !== id) : [...s.favorites, id] })),
       pushRecent: (id) => set((s) => ({ recent: [id, ...s.recent.filter((r) => r !== id)].slice(0, 8) })),
       setLastOrder: (lastOrder) => set({ lastOrder }),
+      orders: [],
+      addOrder: (o) => set((s) => ({ orders: [o, ...s.orders].slice(0, 20) })),
+      removeOrder: (at) => set((s) => ({ orders: s.orders.filter((o) => o.at !== at) })),
+      analyticsOff: false,
+      setAnalyticsOff: (analyticsOff) => set({ analyticsOff }),
     }),
-    { name: 'banito-ui-v1', partialize: (s) => ({ favorites: s.favorites, recent: s.recent, lastOrder: s.lastOrder }) }
+    { name: 'banito-ui-v1', partialize: (s) => ({ favorites: s.favorites, recent: s.recent, lastOrder: s.lastOrder, orders: s.orders, analyticsOff: s.analyticsOff }) }
   )
 );

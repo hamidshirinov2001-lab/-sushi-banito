@@ -331,3 +331,267 @@ exception when others then null; end $$;
 --   select id, email from auth.users where email = 'owner@banitosushi.az';
 -- Then log in at /admin and press "Standart məlumatları yüklə".
 -- =====================================================================
+
+
+-- =====================================================================
+-- v4 — security hardening, idempotent orders, rate limits, anonymous analytics
+-- (applied to the live project as migrations security_hardening_v4, place_order_v4,
+--  privacy_analytics_v1; reproduced here so a fresh project matches production)
+-- =====================================================================
+revoke insert, update, delete, truncate on all tables in schema public from anon;
+revoke select on public.orders, public.order_items, public.customers, public.settings, public.admins, public.campaigns, public.promo_codes from anon;
+alter default privileges in schema public revoke insert, update, delete, truncate on tables from anon;
+
+create table if not exists public.rate_limits (key text primary key, hits int not null default 0, window_start timestamptz not null default now());
+alter table public.rate_limits enable row level security;
+revoke all on public.rate_limits from anon, authenticated;
+
+alter table public.orders add column if not exists client_ref uuid;
+create unique index if not exists orders_client_ref_key on public.orders (client_ref) where client_ref is not null;
+
+update storage.buckets set file_size_limit = 5242880, allowed_mime_types = array['image/jpeg','image/png','image/webp','image/avif'] where id = 'product-images';
+
+create table if not exists public.site_events (
+  id bigserial primary key, created_at timestamptz not null default now(),
+  vid text not null, sid text not null,
+  evt text not null check (evt in ('page_view','product_view','add_to_cart','checkout_start','order_placed','heartbeat')),
+  product_id text, path text);
+create index if not exists site_events_created_idx on public.site_events (created_at);
+create index if not exists site_events_vid_idx on public.site_events (vid, created_at);
+alter table public.site_events enable row level security;
+revoke all on public.site_events from anon, authenticated;
+create policy "admin read events" on public.site_events for select to authenticated using (is_admin());
+grant select on public.site_events to authenticated;
+
+CREATE OR REPLACE FUNCTION public.check_promo(p_code text, p_subtotal numeric)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v record;
+begin
+  if not rl_hit('promo:ip:' || rl_client_ip(), 30, 600) then raise exception 'rate_limited'; end if;
+  select * into v from promo_codes
+   where upper(code) = upper(trim(p_code)) and active and (expires_at is null or expires_at > now());
+  if not found or p_subtotal < v.min_order then
+    return jsonb_build_object('valid', false);
+  end if;
+  return jsonb_build_object('valid', true, 'type', v.type, 'value', v.value, 'min_order', v.min_order);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.log_events(p jsonb)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare x jsonb; n int := 0;
+begin
+  if jsonb_typeof(p) is distinct from 'array' then return 0; end if;
+  if jsonb_array_length(p) > 30 then return 0; end if;
+  if not rl_hit('ev:' || rl_client_ip(), 240, 600) then return 0; end if;
+  for x in select * from jsonb_array_elements(p) loop
+    if (x->>'vid') ~ '^[A-Za-z0-9-]{8,40}$' and (x->>'sid') ~ '^[A-Za-z0-9-]{8,40}$'
+       and x->>'evt' in ('page_view','product_view','add_to_cart','checkout_start','order_placed','heartbeat') then
+      insert into site_events (vid, sid, evt, product_id, path)
+      values (x->>'vid', x->>'sid', x->>'evt', left(nullif(x->>'pid',''), 40), left(nullif(x->>'path',''), 80));
+      n := n + 1;
+    end if;
+  end loop;
+  return n;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.place_order(payload jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_phone text := regexp_replace(coalesce(payload->>'phone', ''), '[^0-9+]', '', 'g');
+  v_name text := left(regexp_replace(trim(coalesce(payload->>'name', '')), '\s+', ' ', 'g'), 120);
+  v_addr text := left(trim(coalesce(payload->>'address', '')), 300);
+  v_pay text := coalesce(nullif(payload->>'payment',''), 'cash');
+  v_ref uuid;
+  v_existing record;
+  v_ip text := rl_client_ip();
+  v_customer uuid; v_order uuid; v_number bigint; v_token uuid;
+  v_zone record; v_promo record; v_item jsonb; v_prod record;
+  v_qty int; v_unit numeric; v_subtotal numeric := 0; v_pieces int := 0; v_discount numeric := 0;
+begin
+  -- idempotency: the same checkout attempt returns the order it already created
+  begin
+    v_ref := nullif(payload->>'client_ref', '')::uuid;
+  exception when others then
+    v_ref := null;
+  end;
+  if v_ref is not null then
+    select id, order_number, track_token, subtotal, discount, delivery_fee, total, pieces into v_existing from orders where client_ref = v_ref;
+    if found then
+      return jsonb_build_object('order_id', v_existing.id, 'order_number', v_existing.order_number, 'track_token', v_existing.track_token,
+        'subtotal', v_existing.subtotal, 'discount', v_existing.discount, 'delivery_fee', v_existing.delivery_fee,
+        'total', v_existing.total, 'pieces', v_existing.pieces, 'duplicate', true);
+    end if;
+  end if;
+
+  -- validation (prices and fees are never taken from the browser)
+  if v_phone !~ '^\+?[0-9]{9,15}$' then raise exception 'invalid_phone'; end if;
+  if length(v_name) < 2 then raise exception 'invalid_name'; end if;
+  if v_pay not in ('cash','card','online') then raise exception 'invalid_payment'; end if;
+  if length(v_addr) < 4 then raise exception 'invalid_address'; end if;
+  if jsonb_typeof(payload->'items') is distinct from 'array' or jsonb_array_length(payload->'items') = 0 then raise exception 'empty_order'; end if;
+  if jsonb_array_length(payload->'items') > 100 then raise exception 'too_many_items'; end if;
+
+  -- abuse protection: per network address and per phone number
+  if not rl_hit('order:ip:' || v_ip, 8, 600) then raise exception 'rate_limited'; end if;
+  if not rl_hit('order:phone:' || right(v_phone, 9), 4, 600) then raise exception 'rate_limited'; end if;
+
+  select * into v_zone from delivery_zones where id = payload->>'zone_id' and active;
+  if not found then raise exception 'invalid_zone'; end if;
+  if not exists (select 1 from branches where id = payload->>'branch_id' and available) then raise exception 'invalid_branch'; end if;
+
+  insert into customers (phone, name, last_address) values (v_phone, v_name, v_addr)
+  on conflict (phone) do update set name = excluded.name, last_address = excluded.last_address
+  returning id into v_customer;
+
+  insert into orders (customer_id, customer_name, phone, address, apartment, zone_id, zone_name, branch_id, notes, channel, payment, client_ref)
+  values (v_customer, v_name, v_phone, v_addr, left(payload->>'apartment', 120), v_zone.id, v_zone.name,
+          payload->>'branch_id', left(payload->>'notes', 600), case when payload->>'channel' in ('site','whatsapp','phone','admin') then payload->>'channel' else 'site' end, v_pay, v_ref)
+  returning id, order_number, track_token into v_order, v_number, v_token;
+
+  for v_item in select * from jsonb_array_elements(payload->'items') loop
+    begin
+      v_qty := greatest(1, least(50, coalesce((v_item->>'qty')::int, 1)));
+    exception when others then
+      raise exception 'invalid_quantity';
+    end;
+    select * into v_prod from products where id = v_item->>'product_id' and active;
+    if not found then raise exception 'invalid_product:%', left(v_item->>'product_id', 40); end if;
+    v_unit := coalesce(nullif(v_prod.promo_price, 0), v_prod.price);
+    insert into order_items (order_id, product_id, product_name, qty, unit_price, pieces, line_total, group_label)
+    values (v_order, v_prod.id, v_prod.name, v_qty, v_unit,
+            case when v_prod.category in ('extras','drinks') then 0 else v_prod.pieces * v_qty end,
+            v_unit * v_qty, left(v_item->>'group_label', 80));
+    v_subtotal := v_subtotal + v_unit * v_qty;
+    if v_prod.category not in ('extras','drinks') then v_pieces := v_pieces + v_prod.pieces * v_qty; end if;
+  end loop;
+
+  if coalesce(payload->>'promo_code', '') <> '' then
+    select * into v_promo from promo_codes
+     where upper(code) = upper(left(payload->>'promo_code', 40)) and active and (expires_at is null or expires_at > now());
+    if found and v_subtotal >= v_promo.min_order then
+      v_discount := case when v_promo.type = 'percent' then round(v_subtotal * v_promo.value / 100, 2) else least(v_promo.value, v_subtotal) end;
+    end if;
+  end if;
+
+  update orders set subtotal = round(v_subtotal, 2), discount = v_discount, delivery_fee = v_zone.fee,
+    total = round(v_subtotal - v_discount + v_zone.fee, 2), pieces = v_pieces,
+    promo_code = case when v_discount > 0 then upper(payload->>'promo_code') end
+  where id = v_order;
+
+  return jsonb_build_object('order_id', v_order, 'order_number', v_number, 'track_token', v_token,
+    'subtotal', round(v_subtotal, 2), 'discount', v_discount, 'delivery_fee', v_zone.fee,
+    'total', round(v_subtotal - v_discount + v_zone.fee, 2), 'pieces', v_pieces);
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.rl_client_ip()
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select md5('banito-rl:' || coalesce(
+    nullif(current_setting('request.headers', true)::json->>'cf-connecting-ip', ''),
+    nullif(current_setting('request.headers', true)::json->>'x-real-ip', ''),
+    nullif(split_part(coalesce(current_setting('request.headers', true)::json->>'x-forwarded-for', ''), ',', 1), ''),
+    'unknown'));
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.rl_hit(p_key text, p_limit integer, p_seconds integer)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v int;
+begin
+  insert into rate_limits as r (key, window_start, hits) values (p_key, now(), 1)
+  on conflict (key) do update set
+    hits = case when r.window_start < now() - make_interval(secs => p_seconds) then 1 else r.hits + 1 end,
+    window_start = case when r.window_start < now() - make_interval(secs => p_seconds) then now() else r.window_start end
+  returning hits into v;
+  return v <= p_limit;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.site_metrics(p_days integer DEFAULT 30)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare since timestamptz := now() - make_interval(days => greatest(1, least(p_days, 365))); r jsonb;
+begin
+  if not is_admin() then raise exception 'forbidden'; end if;
+  with ev as (select * from site_events where created_at >= since),
+  vis as (select vid from ev group by vid),
+  prior as (select distinct e.vid from site_events e join vis v on v.vid = e.vid where e.created_at < since),
+  ses as (
+    select sid,
+      extract(epoch from max(created_at) - min(created_at)) dur,
+      count(*) filter (where evt = 'product_view') pv,
+      bool_or(evt = 'add_to_cart') added,
+      bool_or(evt = 'checkout_start') started,
+      bool_or(evt = 'order_placed') placed
+    from ev group by sid
+  ),
+  cust as (select customer_id, count(*) c from orders where created_at >= since and status <> 'cancelled' and customer_id is not null group by customer_id)
+  select jsonb_build_object(
+    'days', p_days,
+    'visitors', (select count(*) from vis),
+    'returning_visitors', (select count(*) from prior),
+    'new_visitors', (select count(*) from vis) - (select count(*) from prior),
+    'sessions', (select count(*) from ses),
+    'avg_session_seconds', (select round(coalesce(avg(dur), 0)) from ses),
+    'product_views_per_session', (select round(coalesce(avg(pv), 0)::numeric, 2) from ses),
+    'add_to_cart_rate', (select round(coalesce(avg(added::int), 0)::numeric * 100, 1) from ses),
+    'checkout_starts', (select count(*) from ses where started),
+    'checkout_completion_rate', (select case when count(*) filter (where started) = 0 then null else round(100.0 * count(*) filter (where started and placed) / count(*) filter (where started), 1) end from ses),
+    'cart_abandonment_rate', (select case when count(*) filter (where added) = 0 then null else round(100.0 * count(*) filter (where added and not placed) / count(*) filter (where added), 1) end from ses),
+    'customers_with_orders', (select count(*) from cust),
+    'repeat_purchase_rate', (select case when count(*) = 0 then null else round(100.0 * count(*) filter (where c > 1) / count(*), 1) end from cust)
+  ) into r;
+  return r;
+end $function$
+;
+
+CREATE OR REPLACE FUNCTION public.track_lookup(p_number bigint, p_phone text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v uuid;
+begin
+  if not rl_hit('lookup:ip:' || rl_client_ip(), 20, 600) then raise exception 'rate_limited'; end if;
+  if length(regexp_replace(coalesce(p_phone,''), '\D', '', 'g')) < 9 then return null; end if;
+  select track_token into v from orders
+  where order_number = p_number
+    and right(regexp_replace(phone, '\D', '', 'g'), 9) = right(regexp_replace(coalesce(p_phone,''), '\D', '', 'g'), 9)
+    and created_at > now() - interval '30 days';
+  return v;
+end $function$
+;
+
+revoke all on function public.rl_hit(text,int,int) from public, anon, authenticated;
+revoke all on function public.rl_client_ip() from public, anon, authenticated;
+grant execute on function public.track_lookup(bigint, text) to anon, authenticated;
+revoke all on function public.log_events(jsonb) from public;
+grant execute on function public.log_events(jsonb) to anon, authenticated;
+revoke all on function public.site_metrics(int) from public, anon;
+grant execute on function public.site_metrics(int) to authenticated;
