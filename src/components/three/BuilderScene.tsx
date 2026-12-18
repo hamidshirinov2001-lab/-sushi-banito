@@ -9,6 +9,8 @@ import { Stage } from './Stage';
 import { SushiBox, FLOOR_Y } from './SushiBox';
 import { createPiece, ROLL_HEIGHT } from './sushi';
 import { isMobileViewport } from './utils';
+import { getQuality, TIER } from './quality';
+import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 
 export const BOX_W = 6.6;
 export const BOX_D = 4.2;
@@ -38,6 +40,8 @@ function Slot({ piece, index, leaving }: { piece: BoxPiece; index: number; leavi
   const isShrimp = piece.kind === 'tempura-shrimp';
   const baseScale = isShrimp ? 0.33 : 0.56;
   const seed = useMemo(() => Math.random() * 6, []);
+  const born = useMemo(() => performance.now(), []);
+  const glow = useRef<THREE.PointLight>(null);
 
   useEffect(() => {
     const g = ref.current;
@@ -58,6 +62,12 @@ function Slot({ piece, index, leaving }: { piece: BoxPiece; index: number; leavi
     const ts = leaving ? 0.001 : baseScale * (hover ? 1.15 : 1);
     g.scale.setScalar(g.scale.x + (ts - g.scale.x) * k);
     g.rotation.y = seed + (hover ? Math.sin(performance.now() / 300) * 0.15 : 0);
+    // newly added piece: a warm highlight that fades out
+    const age = (performance.now() - born) / 1000;
+    if (glow.current) {
+      glow.current.intensity = leaving ? 0 : Math.max(0, 1 - age / 1.6) * 3.5 + (hover ? 1.5 : 0);
+      glow.current.visible = glow.current.intensity > 0.01;
+    }
   });
 
   return (
@@ -67,6 +77,7 @@ function Slot({ piece, index, leaving }: { piece: BoxPiece; index: number; leavi
       onPointerOut={() => setHover(false)}
     >
       <primitive object={obj} />
+      <pointLight ref={glow} position={[0, 1.6, 0.6]} distance={2.6} decay={1.5} color="#ffd6a8" intensity={0} />
       {hover && !leaving && (
         <Html position={[0, 1.1, 0]} center distanceFactor={8} zIndexRange={[20, 0]}>
           <div className="pointer-events-none whitespace-nowrap rounded-full bg-ink/90 px-3 py-1 text-xs text-ivory ring-1 ring-leaf/40">{piece.label}</div>
@@ -74,6 +85,24 @@ function Slot({ piece, index, leaving }: { piece: BoxPiece; index: number; leavi
       )}
     </group>
   );
+}
+
+/** As the box fills, the orbit target drifts gently towards the filled area */
+function FollowFill({ count, controls }: { count: number; controls: React.MutableRefObject<OrbitImpl | null> }) {
+  const want = useMemo(() => {
+    if (!count) return new THREE.Vector3(0, 0.2, 0);
+    const n = Math.min(count, BOX_CAPACITY);
+    const c = new THREE.Vector3();
+    for (let i = 0; i < n; i++) c.add(cellPos(i));
+    c.divideScalar(n);
+    return new THREE.Vector3(c.x * 0.35, 0.2, c.z * 0.35);
+  }, [count]);
+  useFrame(() => {
+    const c = controls.current;
+    if (!c) return;
+    c.target.lerp(want, 0.04);
+  });
+  return null;
 }
 
 /** Keeps the whole box in frame for any canvas aspect ratio */
@@ -117,6 +146,8 @@ export default function BuilderScene({
   extras: { soy: boolean; wasabi: boolean; ginger: boolean; sauce: boolean };
 }) {
   const [mobile] = useState(() => isMobileViewport());
+  const T = TIER[getQuality()];
+  const controls = useRef<OrbitImpl | null>(null);
   const open = useRef(0);
   // keep removed pieces briefly so they can animate out
   const [shown, setShown] = useState<{ p: BoxPiece; leaving: boolean }[]>([]);
@@ -142,8 +173,8 @@ export default function BuilderScene({
 
   return (
     <Canvas
-      shadows={!mobile}
-      dpr={[1, mobile ? 1.5 : 2]}
+      shadows={T.shadows && !mobile}
+      dpr={[1, mobile ? Math.min(1.5, T.dpr) : T.dpr]}
       camera={{ position: [0, mobile ? 11.5 : 8.6, mobile ? 7.5 : 7.4], fov: 36 }}
       gl={{ antialias: true, alpha: true }}
     >
@@ -160,8 +191,10 @@ export default function BuilderScene({
         <Extra kind="ginger" on={extras.ginger} z={0.5} />
         <Extra kind="sauce" on={extras.sauce} z={1.45} />
       </SushiBox>
-      <ContactShadows position={[0, 0, 0]} opacity={0.7} scale={16} blur={2.4} far={4} resolution={mobile ? 256 : 512} />
+      <FollowFill count={pieces.length} controls={controls} />
+      <ContactShadows position={[0, -0.012, 0]} opacity={0.7} scale={16} blur={2.4} far={4} resolution={mobile ? 256 : 512} />
       <OrbitControls
+        ref={controls as never}
         enablePan={false}
         enableZoom
         minDistance={6}

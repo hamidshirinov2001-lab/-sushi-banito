@@ -1,4 +1,5 @@
 'use client';
+import { playSound } from '@/lib/sound';
 import { useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useUI } from '@/store/ui';
@@ -78,6 +79,7 @@ export function QuickView() {
                     className="btn-primary flex-1 !py-4"
                     onClick={() => {
                       add(product.id, qty);
+                      playSound('add');
                       notify(`${product.name} × ${qty} — ${t.common.added}`);
                       close();
                     }}

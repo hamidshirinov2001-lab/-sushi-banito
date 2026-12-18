@@ -1,4 +1,5 @@
 'use client';
+import { AnimatedPrice } from './AnimatedPrice';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -123,7 +124,7 @@ export function CartDrawer() {
                     <div className="hairline my-2" />
                     <div className="flex items-baseline justify-between">
                       <span className="text-ivory-200">{t.common.total}</span>
-                      <span className="font-display text-3xl text-sushi">{money(totals.total)}</span>
+                      <AnimatedPrice value={totals.total} className="font-display text-3xl text-sushi" />
                     </div>
                   </div>
                   <Link href="/checkout" onClick={() => setOpen(false)} className="btn-primary w-full !py-4 text-base">

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Providers } from '@/components/ui/Providers';
+import { Cursor } from '@/components/ui/Cursor';
 import { Header } from '@/components/ui/Header';
 import { BottomNav } from '@/components/ui/BottomNav';
 import { Footer } from '@/components/ui/Footer';
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <main className="min-h-screen pb-24 md:pb-0">{children}</main>
           <Footer />
           <BottomNav />
+          <Cursor />
         </Providers>
       </body>
     </html>

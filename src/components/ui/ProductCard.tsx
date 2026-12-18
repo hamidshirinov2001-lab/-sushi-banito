@@ -1,4 +1,5 @@
 'use client';
+import { playSound } from '@/lib/sound';
 import { useRef } from 'react';
 import { motion } from 'framer-motion';
 import type { Product } from '@/lib/types';
@@ -84,6 +85,7 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
             <button
               onClick={() => {
                 add(product.id);
+                playSound('add');
                 notify(`${product.name} — ${t.common.added}`);
               }}
               className="btn-primary !px-4 !py-2.5"

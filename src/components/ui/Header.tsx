@@ -1,4 +1,5 @@
 'use client';
+import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -72,7 +73,7 @@ export function Header() {
           </a>
           <button onClick={() => setCartOpen(true)} className="btn-primary !px-5 !py-2.5" aria-label={t.nav.cart}>
             <span>{t.nav.cart}</span>
-            <span className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs text-sushi">{mounted ? count : 0}</span>
+            <motion.span key={mounted ? count : 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }} className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs text-sushi">{mounted ? count : 0}</motion.span>
           </button>
         </div>
       </div>

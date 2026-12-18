@@ -5,6 +5,7 @@ import {
   riceSide, riceBump, salmonSide, tobikoSide, cheeseSide, crustSide, crustBump, noriSide, avocadoSide,
   capTexture, canLabel, woodTexture, rng,
 } from './textures';
+import { createRealRoll, crumbsOn, grainsOn, realMaterials } from './rolls';
 
 export const ROLL_RADIUS = 0.5;
 export const ROLL_HEIGHT = 0.46;
@@ -158,6 +159,9 @@ const ROLLS: Record<string, RollSpec> = {
 };
 
 function createRoll(kind: string) {
+  return createRealRoll(kind);
+}
+export function createLegacyRoll(kind: string) {
   const s = ROLLS[kind];
   const radius = s.radius ?? ROLL_RADIUS;
   const height = s.height ?? ROLL_HEIGHT;
@@ -197,6 +201,8 @@ function createShrimp() {
     return tube;
   });
   grp.add(new THREE.Mesh(g, M.crust()));
+  const crumbs = crumbsOn('shrimp', g, 900);
+  if (crumbs) grp.add(crumbs);
   const capG = geo('shrimp-cap', () => new THREE.SphereGeometry(0.12, 16, 12));
   const head = new THREE.Mesh(capG, M.crust());
   head.position.set(-0.85, 0, 0.05);
@@ -233,6 +239,8 @@ function createBurger() {
   const dome = new THREE.Mesh(geo('dome', () => new THREE.SphereGeometry(0.75, 48, 24, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.48, 1)), M.rice());
   dome.position.y = y;
   grp.add(bottom, dome, sprinkles(30, M.sesame(), y + 0.3, 31, 0.4));
+  const domeGrains = grainsOn('burger-dome', (dome.geometry as THREE.BufferGeometry).clone().translate(0, y, 0), 700);
+  if (domeGrains) grp.add(domeGrains);
   grp.userData.height = y + 0.36;
   return grp;
 }
@@ -364,10 +372,12 @@ function createNigiri() {
       g.computeVertexNormals();
       return g;
     }),
-    M.salmon()
+    realMaterials.salmon()
   );
   fish.position.y = 0.3;
   grp.add(rice, fish);
+  const ng = grainsOn('nigiri', (rice.geometry as THREE.BufferGeometry).clone().translate(0, 0.13, 0), 260);
+  if (ng) grp.add(ng);
   grp.userData.height = 0.36;
   return grp;
 }
@@ -406,8 +416,10 @@ function createSnack() {
     return s;
   });
   const r = rng(5);
+  const pc = crumbsOn('snack-piece', piece, 70);
   for (let i = 0; i < 7; i++) {
     const m = new THREE.Mesh(piece, M.crust());
+    if (pc) m.add(pc.clone());
     const a = (i / 7) * Math.PI * 2;
     m.position.set(Math.cos(a) * 0.42, 0.15, Math.sin(a) * 0.42);
     m.rotation.y = r() * 3;

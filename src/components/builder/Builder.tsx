@@ -1,4 +1,5 @@
 'use client';
+import { playSound } from '@/lib/sound';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -47,12 +48,14 @@ export function Builder() {
 
   const list = products.filter((p) => p.inBuilder && p.category === cat);
   const qtyOf = (id: string) => items.find((i) => i.productId === id)?.qty ?? 0;
-  const setQty = (id: string, q: number) =>
+  const setQty = (id: string, q: number) => {
+    if (q > qtyOf(id)) playSound('add');
     setItems((prev) => {
       if (q <= 0) return prev.filter((i) => i.productId !== id);
       if (prev.some((i) => i.productId === id)) return prev.map((i) => (i.productId === id ? { ...i, qty: Math.min(10, q) } : i));
       return [...prev, { productId: id, qty: 1 }];
     });
+  };
 
   const pieces: BoxPiece[] = useMemo(() => {
     const out: BoxPiece[] = [];

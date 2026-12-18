@@ -12,6 +12,7 @@ const config: Config = {
         leaf: { DEFAULT: '#85C868', 300: '#B4E09F' }, // shiso green
         gold: { DEFAULT: '#85C868', 300: '#B4E09F' },
         wood: { DEFAULT: '#8A5A36', 300: '#B9875C' },
+        kin: { DEFAULT: '#C9A35B', 300: '#E3C98F' }, // subtle gold details
       },
       fontFamily: {
         display: ['Montserrat', 'Inter', 'system-ui', 'sans-serif'],
