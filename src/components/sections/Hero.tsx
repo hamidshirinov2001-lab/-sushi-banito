@@ -1,18 +1,24 @@
 'use client';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n';
-import { hasWebGL, whenScrollIdle } from '@/components/three/utils';
+import { hasWebGL, whenUserIdle } from '@/components/three/utils';
+import { ThreeGuard } from '@/components/three/ThreeGuard';
 import { getQuality } from '@/components/three/quality';
 import { SoundToggle } from '@/components/ui/SoundToggle';
 
 const HeroScene = dynamic(() => import('@/components/three/HeroScene'), { ssr: false });
+type HeroFrame = { x0: number; x1: number; y0: number; y1: number };
 
 /** Shown when WebGL is unavailable: a still, lit composition of the box (no broken canvas). */
-function FallbackHero() {
-  return (
-    <svg viewBox="0 0 600 400" className="absolute left-1/2 top-[28%] w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 md:left-[72%] md:top-[46%] md:w-[min(44vw,620px)]" aria-hidden>
+function FallbackHero({ frame }: { frame?: React.CSSProperties }) {
+  // once the free frame is measured the still sits exactly where the 3D set will appear (never under the text)
+  const cls = frame
+    ? 'absolute left-1/2 top-1/2 h-auto max-h-full w-full -translate-x-1/2 -translate-y-1/2'
+    : 'absolute left-1/2 top-[28%] w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 md:left-[72%] md:top-[46%] md:w-[min(40vw,560px)]';
+  const svg = (
+    <svg viewBox="0 0 600 400" className={cls} aria-hidden>
       <defs>
         <radialGradient id="fg-glow" cx="50%" cy="60%" r="60%">
           <stop offset="0" stopColor="#ffd9a8" stopOpacity=".28" />
@@ -36,15 +42,56 @@ function FallbackHero() {
       ))}
     </svg>
   );
+  return frame ? <div className="absolute" style={frame}>{svg}</div> : svg;
 }
 
 export function Hero() {
   const t = useT();
   const section = useRef<HTMLElement>(null);
+  const textBlock = useRef<HTMLDivElement>(null);
+  // free part of the hero for the set (fractions): right of the text on wide layouts, above it on stacked ones
+  const frame = useRef<HeroFrame>({ x0: 0.5, x1: 0.97, y0: 0.1, y1: 0.92 });
+  const [frameStyle, setFrameStyle] = useState<React.CSSProperties | undefined>(undefined);
+  const [frameKey, setFrameKey] = useState(0);
+  useEffect(() => {
+    const measure = () => {
+      const sec = section.current?.getBoundingClientRect();
+      const txt = textBlock.current?.getBoundingClientRect();
+      if (!sec || !txt || !sec.width || !sec.height) return;
+      // phones, and tablets held upright: set on top, text below (same rule as the CSS layout)
+      const stacked = sec.width < 768 || (sec.height > sec.width && sec.width < 1280);
+      const header = 76;
+      let f: HeroFrame;
+      if (stacked) {
+        // phones and narrow tablets: between the header and the eyebrow line above the headline
+        const bottom = Math.max(sec.height * 0.42, txt.top - sec.top - 8);
+        f = { x0: 0.03, x1: 0.97, y0: header / sec.height, y1: bottom / sec.height };
+      } else {
+        // the text's real right edge (it differs per breakpoint and font), with a small gutter
+        const left = Math.min(sec.width * 0.6, txt.right - sec.left + 24);
+        f = { x0: left / sec.width, x1: 0.975, y0: (header + 8) / sec.height, y1: 0.93 };
+      }
+      frame.current = f;
+      setFrameKey((k) => k + 1);
+      setFrameStyle({
+        left: `${f.x0 * 100}%`,
+        width: `${(f.x1 - f.x0) * 100}%`,
+        top: `${f.y0 * 100}%`,
+        height: `${(f.y1 - f.y0) * 100}%`,
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (section.current) ro.observe(section.current);
+    if (textBlock.current) ro.observe(textBlock.current);
+    document.fonts?.ready.then(measure).catch(() => {});
+    return () => ro.disconnect();
+  }, []);
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [ready, setReady] = useState(false); // 3D canvas is up → fade the lightweight still out
   const [mount3d, setMount3d] = useState(false); // progressive: content first, 3D after the first paint
   const [active, setActive] = useState(true);
+  const onFallback = useCallback((on: boolean) => on && setReady(false), []);
 
   useEffect(() => {
     const ok = hasWebGL();
@@ -52,9 +99,11 @@ export function Hero() {
     // start the 3D scene once the browser is idle after first paint, so text and buttons are usable immediately
     const go = () => setMount3d(true);
     const weak = getQuality() === 'low';
-    // the scene is created only while the page is not being scrolled, and later on weak devices
+    // the scene is built only after the visitor has been still for a moment (longer on phones and weak devices),
+    // so a quick first tap or scroll never competes with it; a tap on a link cancels it entirely
+    const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
     let cancelIdle = () => {};
-    const idle = !ok ? 0 : window.setTimeout(() => (cancelIdle = whenScrollIdle(go, 300)), weak ? 2000 : 150);
+    const idle = !ok ? 0 : window.setTimeout(() => (cancelIdle = whenUserIdle(go, weak ? 2500 : touch ? 1200 : 300)), 100);
     const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { threshold: 0.02 });
     if (section.current) io.observe(section.current);
     return () => {
@@ -72,15 +121,20 @@ export function Hero() {
       <div className="absolute inset-0">
         {/* lightweight still: visible instantly, fades out when the 3D scene is ready */}
         <div className={`absolute inset-0 transition-opacity duration-700 ${webgl && ready ? 'opacity-0' : 'opacity-100'}`} aria-hidden>
-          <FallbackHero />
+          <FallbackHero frame={frameStyle} />
         </div>
         {/* created only if the hero is on screen at that moment; kept (paused) once created */}
-        {webgl === true && mount3d && (active || ready) && <HeroScene active={active} onReady={() => setReady(true)} />}
+        {webgl === true && mount3d && (active || ready) && (
+          // on a WebGL error or lost GPU context the still image above comes back instead of an empty frame
+          <ThreeGuard fallback={null} onFallback={onFallback}>
+            <HeroScene active={active} frame={frame} frameKey={frameKey} onReady={() => setReady(true)} />
+          </ThreeGuard>
+        )}
       </div>
 
       {/* legibility: text sits on the dark side of the frame */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-ink via-ink/75 to-transparent md:h-[45%]" />
-      <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[55%] bg-gradient-to-r from-[#0b0909] via-[#0b0909]/70 to-transparent md:block" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-ink via-ink/75 to-transparent md:h-[45%] md:portrait:max-xl:h-[55%]" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[55%] bg-gradient-to-r from-[#0b0909] via-[#0b0909]/70 to-transparent md:block md:portrait:max-xl:hidden" />
       <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 to-transparent" />
 
       {/* film-credit details: thin gold rules and a vertical title, like the opening card of a film */}
@@ -93,9 +147,9 @@ export function Hero() {
       </div>
       <span className="vertical-jp pointer-events-none absolute right-6 top-32 hidden font-jp text-sm text-kin/60 md:block">寿司 · 一期一会</span>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 pb-28 md:inset-y-0 md:flex md:items-center md:pb-0">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 pb-28 md:inset-y-0 md:flex md:items-center md:pb-0 md:portrait:max-xl:items-end md:portrait:max-xl:pb-24">
         <div className="container-x">
-          <div className="max-w-xl md:max-w-[44rem]">
+          <div ref={textBlock} className="max-w-xl md:max-w-[44rem]">
             <p className="hero-in mb-5 inline-flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.3em] text-kin" style={{ animationDelay: '0.05s' }}>
               <span className="h-px w-8 bg-kin" /> {t.hero.eyebrow}
             </p>
@@ -108,7 +162,7 @@ export function Hero() {
               {t.hero.sub}
             </p>
             <div className="pointer-events-auto mt-8 flex flex-wrap items-center gap-3">
-              <Link href="/menu" prefetch className="btn-primary min-h-[52px] !px-8 text-base">
+              <Link href="/menu" className="btn-primary min-h-[52px] !px-8 text-base">
                 {t.hero.cta} →
               </Link>
               <Link href="/builder" className="btn-ghost min-h-[52px] !px-7 text-base">
@@ -121,7 +175,7 @@ export function Hero() {
       </div>
 
       {/* scroll cue */}
-      <div className="pointer-events-none absolute bottom-24 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[10px] uppercase tracking-[0.35em] text-ivory-400 md:bottom-8 md:flex">
+      <div className="pointer-events-none absolute bottom-24 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-2 text-[10px] uppercase tracking-[0.35em] text-ivory-400 md:bottom-8 md:flex md:portrait:max-xl:hidden">
         <span>Kəşf et</span>
         <span className="h-10 w-px bg-gradient-to-b from-kin to-transparent" />
       </div>

@@ -48,6 +48,8 @@ export interface Product {
   description: string;
   ingredients: string[];
   imageUrl?: string | null;
+  /** Real product photo variants (see lib/productImages.ts); absent → pre-rendered 3D image or illustration */
+  imageMeta?: import('./productImages').ImageMeta | null;
   visual: VisualKind;
   badges: BadgeId[];
   isBestseller: boolean;

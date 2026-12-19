@@ -42,7 +42,7 @@ Primary language: **Azerbaijani**. The i18n structure is ready for Russian and E
 ---
 
 ## 2. Technology stack
-Next.js 14 (App Router) · React 18 · TypeScript · Tailwind CSS · Three.js · React Three Fiber · Drei · GSAP · Framer Motion · Zustand (persisted cart and favourites) · Supabase (PostgreSQL, Auth, Storage, Realtime).
+Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS · Three.js · React Three Fiber · Drei · GSAP · Framer Motion · Zustand (persisted cart and favourites) · Supabase (PostgreSQL, Auth, Storage, Realtime).
 
 ## 3. Project structure
 ```
@@ -126,3 +126,8 @@ Never put the Supabase **service_role** key in this app.
 
 ## 9. Adding Russian / English
 Copy `src/i18n/az.ts` to `ru.ts` / `en.ts` (same keys), register it in `src/i18n/index.ts`, and pick the locale from a cookie or route segment.
+
+## Docs
+
+- [docs/customer-accounts.md](docs/customer-accounts.md) — guest checkout, on-device history, future account design
+- [docs/device-testing.md](docs/device-testing.md) — manual iPhone / Android / desktop checklist

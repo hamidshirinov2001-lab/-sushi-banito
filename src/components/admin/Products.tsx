@@ -1,4 +1,5 @@
 'use client';
+import { uploadProductPhoto, MAX_ORIGINAL_BYTES } from '@/lib/productImages';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState } from 'react';
 import type { BadgeId, Product, VisualKind } from '@/lib/types';
@@ -48,33 +49,25 @@ export function Products({ sb }: { sb: SB }) {
     else q.reload();
   };
 
+  const [progress, setProgress] = useState<string | null>(null);
   const upload = async (file: File) => {
     if (!edit) return;
     if (!/^image\/(jpeg|png|webp|avif)$/.test(file.type)) return setErr('Yalnız JPG, PNG, WebP və ya AVIF şəkil yükləyin');
-    if (file.size > 15 * 1024 * 1024) return setErr('Şəkil çox böyükdür (maks. 15 MB)');
+    if (file.size > MAX_ORIGINAL_BYTES) return setErr('Şəkil çox böyükdür (maks. 20 MB)');
+    // the photo is stored under the product's own id, so it can only belong to this product
+    const id = edit.id || slugify(edit.name);
+    if (!id) return setErr('Əvvəlcə məhsulun adını yazın, sonra şəkil yükləyin');
     setBusy(true);
     setErr(null);
-    // shrink to max 1200px WebP in the browser: faster menu, smaller storage (falls back to the original file)
-    let body: Blob = file;
-    let type = file.type;
     try {
-      const bmp = await createImageBitmap(file);
-      const k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(bmp.width * k);
-      c.height = Math.round(bmp.height * k);
-      c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
-      const webp = await new Promise<Blob | null>((r) => c.toBlob(r, 'image/webp', 0.84));
-      if (webp && webp.type === 'image/webp' && webp.size < file.size) { body = webp; type = 'image/webp'; }
-    } catch {}
-    if (body.size > 5 * 1024 * 1024) { setBusy(false); return setErr('Şəkil 5 MB-dan böyükdür, kiçildin və yenidən yükləyin'); }
-    const ext = { 'image/webp': 'webp', 'image/png': 'png', 'image/avif': 'avif' }[type] ?? 'jpg';
-    const path = `products/${slugify(edit.id || edit.name) || 'item'}-${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from(PRODUCT_BUCKET).upload(path, body, { cacheControl: '31536000', upsert: true, contentType: type });
-    setBusy(false);
-    if (error) return setErr('Şəkil yüklənmədi. Yenidən cəhd edin.');
-    const { data } = sb.storage.from(PRODUCT_BUCKET).getPublicUrl(path);
-    setEdit({ ...edit, imageUrl: data.publicUrl });
+      const { imageUrl, meta } = await uploadProductPhoto(sb, PRODUCT_BUCKET, id, file, setProgress);
+      setEdit({ ...edit, id, imageUrl, imageMeta: meta });
+    } catch {
+      setErr('Şəkil yüklənmədi. İnternet bağlantısını yoxlayıb yenidən cəhd edin.');
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
   };
 
   const F = <K extends keyof Product>(k: K, v: Product[K]) => edit && setEdit({ ...edit, [k]: v });
@@ -155,7 +148,9 @@ export function Products({ sb }: { sb: SB }) {
                     <img src={edit.imageUrl} alt="" className="h-20 w-20 rounded-xl object-cover" />
                   )}
                   <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} className="text-sm" />
-                  {edit.imageUrl && <button className="text-xs text-shu" onClick={() => F('imageUrl', null)}>Şəkli sil</button>}
+                  {edit.imageUrl && <button className="text-xs text-shu" onClick={() => setEdit({ ...edit, imageUrl: null, imageMeta: null })}>Şəkli sil</button>}
+                  {progress && <span className="text-xs text-ivory-400" role="status">{progress}</span>}
+                  {edit.imageMeta && !progress && <span className="text-xs text-ivory-400">Orijinal saxlanılıb · {edit.imageMeta.widths.length} ölçü · {edit.imageMeta.avif ? 'AVIF + WebP' : 'WebP'}</span>}
                 </div>
                 <p className="mt-1 text-xs text-ivory-400">Şəkil olmasa, məhsul 3D modeldən avtomatik göstərilir.</p>
               </div>

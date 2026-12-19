@@ -44,7 +44,7 @@
 ---
 
 ## 2. Texnologiyalar
-Next.js 14 (App Router) · React 18 · TypeScript · Tailwind CSS · Three.js · React Three Fiber · Drei · GSAP · Framer Motion · Zustand (səbət və seçilmişlər yadda saxlanılır) · Supabase (PostgreSQL, Auth, Storage, Realtime).
+Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS · Three.js · React Three Fiber · Drei · GSAP · Framer Motion · Zustand (səbət və seçilmişlər yadda saxlanılır) · Supabase (PostgreSQL, Auth, Storage, Realtime).
 
 ## 3. Layihənin quruluşu
 ```
@@ -128,3 +128,8 @@ Supabase-in **service_role** açarını heç vaxt bu tətbiqə yazmayın.
 
 ## 9. Rus / ingilis dilini əlavə etmək
 `src/i18n/az.ts` faylını `ru.ts` / `en.ts` adı ilə kopyalayın (açarlar eyni qalır), onu `src/i18n/index.ts` faylında qeydiyyata alın və dili cookie və ya URL hissəsinə görə seçin.
+
+## Sənədlər
+
+- [docs/customer-accounts.md](docs/customer-accounts.md) — qonaq sifarişi, bu cihazdakı tarixçə və gələcək hesab planı
+- [docs/device-testing.md](docs/device-testing.md) — iPhone / Android / kompüter üçün əl ilə test siyahısı

@@ -6,31 +6,34 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "echo 'lint: next lint was removed in Next 16; type checking runs via npm run typecheck'",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",
     "@fontsource/montserrat": "^5.3.1",
-    "@react-three/drei": "^9.122.0",
-    "@react-three/fiber": "8.17.10",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
     "@supabase/supabase-js": "^2.120.1",
-    "framer-motion": "11.11.17",
+    "framer-motion": "12.43.0",
     "gsap": "3.12.5",
-    "next": "14.2.35",
-    "react": "18.3.1",
-    "react-dom": "18.3.1",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "three": "0.169.0",
-    "zustand": "4.5.5"
+    "zustand": "4.5.7"
   },
   "devDependencies": {
     "@types/node": "20.17.6",
-    "@types/react": "18.3.12",
-    "@types/react-dom": "18.3.1",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "@types/three": "0.169.0",
     "autoprefixer": "10.4.20",
-    "postcss": "8.4.49",
+    "postcss": "^8.5.35",
     "tailwindcss": "3.4.15",
-    "typescript": "5.6.3"
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "use-sync-external-store": "^1.6.0"
   }
 }

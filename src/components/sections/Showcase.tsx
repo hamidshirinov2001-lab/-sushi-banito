@@ -10,6 +10,7 @@ import { unitPrice } from '@/lib/pricing';
 import { money } from '@/lib/format';
 import type { Product } from '@/lib/types';
 import { hasWebGL, whenScrollIdle } from '@/components/three/utils';
+import { ThreeGuard } from '@/components/three/ThreeGuard';
 import { ProductImage } from '@/components/ui/ProductImage';
 import { playSound } from '@/lib/sound';
 
@@ -141,7 +142,17 @@ export function Showcase() {
 
         <div ref={box} className="relative order-1 aspect-square w-full md:order-2 md:aspect-[5/4]">
           <div className="absolute inset-[12%] rounded-full bg-[radial-gradient(circle,rgba(255,214,170,.16),transparent_65%)]" />
-          {webgl === true && near && <ShowcaseScene kind={p.visual} active={active} zoom={zoom} spin={spin} interactive={!touch} />}
+          {webgl === true && near && (
+            <ThreeGuard
+              fallback={
+                <div className="absolute inset-[10%]">
+                  <ProductImage product={p} className="h-full w-full object-contain" />
+                </div>
+              }
+            >
+              <ShowcaseScene kind={p.visual} active={active} zoom={zoom} spin={spin} interactive={!touch} />
+            </ThreeGuard>
+          )}
           {webgl !== true || !near ? (
             <div className="absolute inset-[10%]">
               <ProductImage product={p} className="h-full w-full object-contain" />

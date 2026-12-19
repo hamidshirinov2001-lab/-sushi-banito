@@ -8,6 +8,7 @@ import type { VisualKind } from '@/lib/types';
 import { createPiece } from './sushi';
 import { CinematicLights } from './CinematicLights';
 import { getQuality, renderSettings } from './quality';
+import { noShaderChecks } from './utils';
 
 /**
  * One model on a slate pedestal; swaps with a turn-and-scale transition, and turns by a third when asked.
@@ -113,6 +114,7 @@ export default function ShowcaseScene({ kind, active, zoom, spin = 0, interactiv
 
   return (
     <Canvas
+      onCreated={(st) => noShaderChecks(st.gl)}
       shadows={T.shadows}
       dpr={[1, T.dpr]}
       frameloop={active ? 'demand' : 'never'}

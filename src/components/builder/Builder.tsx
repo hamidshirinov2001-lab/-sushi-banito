@@ -12,6 +12,7 @@ import { categories } from '@/data/categories';
 import { unitPrice } from '@/lib/pricing';
 import { money, cx } from '@/lib/format';
 import { hasWebGL } from '@/components/three/utils';
+import { ThreeGuard } from '@/components/three/ThreeGuard';
 import { SushiSvg } from '@/components/three/SushiSvg';
 import { ProductImage } from '@/components/ui/ProductImage';
 import { Qty } from '@/components/ui/bits';
@@ -184,12 +185,12 @@ export function Builder() {
 
         {/* CENTER – 3D box */}
         <div className="sticky top-[68px] z-20 order-1 h-[42svh] min-w-0 min-h-[300px] overflow-hidden shadow-[0_20px_40px_-10px_#141516] lg:relative lg:top-0 lg:shadow-none rounded-[2rem] border border-ivory/5 bg-[radial-gradient(ellipse_at_50%_60%,#2a1a0e,#121110_70%)] lg:order-2 lg:h-auto">
-          {webgl === true && <BuilderScene pieces={pieces} extras={extras} />}
-          {webgl === false && (
-            <div className="grid h-full grid-cols-8 content-center gap-1 p-6">
-              {pieces.slice(0, CAPACITY).map((p) => <SushiSvg key={p.key} kind={p.kind} className="w-full" />)}
-            </div>
+          {webgl === true && (
+            <ThreeGuard fallback={<BoxFallback pieces={pieces} />}>
+              <BuilderScene pieces={pieces} extras={extras} />
+            </ThreeGuard>
           )}
+          {webgl === false && <BoxFallback pieces={pieces} />}
           <div className="pointer-events-none absolute left-4 top-4 flex flex-wrap gap-2">
             <span className="rounded-full bg-ink/80 px-4 py-2 text-sm backdrop-blur">
               <span className="font-display text-xl text-sushi">{totalPieces}</span> <span className="text-ivory-400">{t.common.pieces}</span>
@@ -229,6 +230,26 @@ export function Builder() {
       <p className="mt-6 hidden text-center text-xs text-ivory-400 lg:block">
         Hazır setlər üçün <Link href="/menu?cat=sets" className="text-sushi underline">menyuya</Link> baxın.
       </p>
+    </div>
+  );
+}
+
+/** 2D box shown where 3D is not available: same pieces, laid out in a wooden box, never an empty frame. */
+function BoxFallback({ pieces }: { pieces: BoxPiece[] }) {
+  const shown = pieces.slice(0, CAPACITY);
+  return (
+    <div className="absolute inset-0 grid place-items-center p-6 pt-16">
+      <div className="w-full max-w-md rounded-[1.25rem] border-[10px] border-[#b98a5a] bg-[#1b120c] p-3 shadow-[inset_0_6px_18px_rgba(0,0,0,.6),0_20px_40px_-12px_rgba(0,0,0,.7)]">
+        {shown.length ? (
+          <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8">
+            {shown.map((p) => (
+              <SushiSvg key={p.key} kind={p.kind} className="w-full" />
+            ))}
+          </div>
+        ) : (
+          <p className="py-10 text-center text-sm text-ivory-400">Qutu boşdur — soldan rol seçin</p>
+        )}
+      </div>
     </div>
   );
 }

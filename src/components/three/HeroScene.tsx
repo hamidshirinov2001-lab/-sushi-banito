@@ -12,6 +12,7 @@ import { isMobileViewport, prefersReducedMotion } from './utils';
 import { CinematicLights, type LightAnim } from './CinematicLights';
 import { getQuality, renderSettings } from './quality';
 import { playSound } from '@/lib/sound';
+import { noShaderChecks } from './utils';
 
 /*
  * Signature hero: "Japanese food cinema".
@@ -167,24 +168,82 @@ function Leaf({ position, rotation, scale = 1 }: { position: [number, number, nu
 
 /** Dark slate table: absorbs light, so the food is the only bright thing in frame. */
 function Table() {
-  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#121010', roughness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.6 }), []);
+  // the table fades out towards its edge, so no horizon line shows against the page background at any framing
+  const mat = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    r.addColorStop(0, '#fff');
+    r.addColorStop(0.45, '#fff');
+    r.addColorStop(1, '#000');
+    g.fillStyle = r;
+    g.fillRect(0, 0, 256, 256);
+    const alpha = new THREE.CanvasTexture(c);
+    return new THREE.MeshPhysicalMaterial({ color: '#121010', roughness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.6, transparent: true, alphaMap: alpha, depthWrite: false });
+  }, []);
   return (
     <mesh material={mat} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.005, 0]} receiveShadow>
-      <circleGeometry args={[40, 48]} />
+      <circleGeometry args={[22, 64]} />
     </mesh>
   );
 }
 
-/** Camera: intro dolly, then eases toward pointer and scroll (desktop only), drawing frames only until it settles. */
-function Rig({ mobile, anim }: { mobile: boolean; anim: React.MutableRefObject<HeroAnim> }) {
-  const { camera, invalidate } = useThree();
+/** Free part of the hero (fractions of its width/height) where the set must fit: right of the text, or above it. */
+export interface HeroFrame {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+/*
+ * Silhouette points of the finished composition, measured in the scene: the rotated box (base, wall tops, the open
+ * lid's top edge), the serving board and the chopsticks. Fitting these (not one loose bounding box) lets the set be
+ * as large as the free frame allows without cropping.
+ */
+function silhouette(withChopsticks: boolean) {
+  const pts: THREE.Vector3[] = [];
+  const rot = new THREE.Matrix4().makeRotationY(-0.32);
+  const off = new THREE.Vector3(0, 0, -0.6);
+  for (const x of [-2.55, 2.55]) {
+    for (const z of [-1.5, 1.5]) {
+      pts.push(new THREE.Vector3(x, -0.1, z), new THREE.Vector3(x, 0.6, z));
+    }
+    pts.push(new THREE.Vector3(x, 3.3, -2.47)); // lid top edge
+  }
+  pts.forEach((p) => p.applyMatrix4(rot).add(off));
+  const boxes: [number[], number[]][] = [[[-2.46, 0, 1.22], [1.98, 0.84, 3.44]]];
+  if (withChopsticks) boxes.push([[-1.35, -0.12, 1.6], [1.75, 0.25, 2.2]]);
+  for (const [a, b] of boxes) for (const x of [a[0], b[0]]) for (const y of [a[1], b[1]]) for (const z of [a[2], b[2]]) pts.push(new THREE.Vector3(x, y, z));
+  const bb = new THREE.Box3().setFromPoints(pts);
+  const center = bb.getCenter(new THREE.Vector3());
+  return { center, points: pts.map((p) => p.sub(center)) };
+}
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Adaptive framing: every frame the camera computes the smallest distance at which all eight corners of the set's
+ * bounding box fit inside the free frame, and shifts its optical centre into that frame (setViewOffset). So the
+ * whole composition is visible at 360 px phones, tablets and ultra-wide screens alike, at the largest size that fits.
+ * Draws frames only while the intro runs or the camera is still easing (pointer / scroll on desktop).
+ */
+function Rig({ mobile, anim, frameRef }: { mobile: boolean; anim: React.MutableRefObject<HeroAnim>; frameRef: React.MutableRefObject<HeroFrame> }) {
+  const { camera, invalidate, size, scene } = useThree();
   const settle = useSettle();
-  const wide = useMemo(() => new THREE.Vector3(0, mobile ? 7.5 : 6.2, mobile ? 15 : 13.5), [mobile]);
-  const final = useMemo(() => new THREE.Vector3(mobile ? 0 : -0.9, mobile ? 5.6 : 4.6, mobile ? 10.8 : 11.2), [mobile]);
-  const high = useMemo(() => new THREE.Vector3(mobile ? 0 : -0.4, mobile ? 7.2 : 6.4, mobile ? 8.4 : 6.6), [mobile]);
-  const target = useMemo(() => new THREE.Vector3(), []);
-  const look = useMemo(() => new THREE.Vector3(), []);
-  const lookAt = useMemo(() => new THREE.Vector3(), []);
+  const set = useMemo(() => silhouette(!mobile), [mobile]);
+  const v = useMemo(
+    () => ({
+      dir: new THREE.Vector3(),
+      front: mobile ? new THREE.Vector3(0, 0.62, 0.79) : new THREE.Vector3(-0.2, 0.38, 0.9),
+      high: new THREE.Vector3(-0.1, 0.8, 0.59),
+      wide: new THREE.Vector3(0, 0.75, 0.66),
+      right: new THREE.Vector3(),
+      up: new THREE.Vector3(),
+      target: new THREE.Vector3(),
+    }),
+    [mobile],
+  );
   const input = useRef({ x: 0, y: 0, s: 0 });
 
   useEffect(() => {
@@ -209,18 +268,41 @@ function Rig({ mobile, anim }: { mobile: boolean; anim: React.MutableRefObject<H
   useFrame((_, dt) => {
     const a = anim.current;
     const i = input.current;
-    target.lerpVectors(wide, final, a.dolly).lerp(high, i.s * 0.6);
-    target.x += i.x * 0.35;
-    target.y -= i.y * 0.18;
+    const f = frameRef.current;
+    const cam = camera as THREE.PerspectiveCamera;
+    const W = size.width;
+    const H = size.height;
+    // optical centre in the middle of the free frame
+    cam.setViewOffset(W, H, W * (0.5 - (f.x0 + f.x1) / 2), H * (0.5 - (f.y0 + f.y1) / 2), W, H);
+
+    // viewing direction: intro starts high and wide, then settles; desktop leans with pointer and scroll
+    v.dir.copy(v.wide).lerp(v.front, a.dolly).lerp(v.high, i.s * 0.6);
+    v.dir.x += i.x * 0.06;
+    v.dir.y -= i.y * 0.035;
+    v.dir.normalize();
+    v.right.crossVectors(WORLD_UP, v.dir).normalize();
+    v.up.crossVectors(v.dir, v.right).normalize();
+
+    const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * Math.max(0.1, f.y1 - f.y0);
+    const tanH = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * (W / H) * Math.max(0.1, f.x1 - f.x0);
+    let d = 0;
+    for (const c of set.points) {
+      d = Math.max(d, c.dot(v.dir) + Math.max(Math.abs(c.dot(v.right)) / tanH, Math.abs(c.dot(v.up)) / tanV));
+    }
+    d *= 1.04 * (1 + (1 - a.dolly) * 0.45);
+    v.target.copy(set.center).addScaledVector(v.dir, d);
+    // fog follows the camera distance, so the set is never dimmed when the frame is small and the camera far away
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.near = d * 0.95;
+      scene.fog.far = d * 2.4;
+    }
+
     // time-based easing (same feel at 20 or 120 fps): settles in about a second, then no more frames are drawn
-    const k = a.snap ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 5);
+    const k = a.snap || a.dolly < 1 ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 5);
     a.snap = false;
-    camera.position.lerp(target, a.dolly < 1 ? 1 : k);
-    // phones: aim below the set so it sits in the upper half of the screen, above the headline
-    look.set(mobile ? 0 : 1.2, (mobile ? -2.3 : 0.9) - i.s * 0.4, mobile ? 0.6 : 0.3);
-    lookAt.lerp(look, a.dolly < 1 || k === 1 ? 1 : k);
-    camera.lookAt(lookAt);
-    settle(camera.position.distanceToSquared(target) < 1e-4 && lookAt.distanceToSquared(look) < 1e-4);
+    camera.position.lerp(v.target, k);
+    camera.lookAt(set.center);
+    settle(camera.position.distanceToSquared(v.target) < 1e-4);
   });
   return null;
 }
@@ -255,12 +337,8 @@ function Composition({ mobile, anim, onLid }: { mobile: boolean; anim: React.Mut
   const cols = 4;
   const cellX = (DIVIDER + BOX_W / 2) / cols;
   const cellZ = BOX_D / 3;
-  // narrower desktop windows: slide the set further right so it never sits under the headline
-  const aspect = useThree((st) => st.size.width / Math.max(1, st.size.height));
-  // wide screens: the centred text column reaches further right, so the set moves right too
-  const x = 3.2 + Math.max(0, 1.62 - aspect) * 2.4 + Math.max(0, aspect - 1.62) * 4.4;
   return (
-    <group position={mobile ? [0, 0, 0] : [x, 0, -0.5]} scale={mobile ? 0.7 : aspect < 1.45 ? 0.76 : 0.92}>
+    <group>
       <group ref={box} position={[0, 0, -0.6]}>
         <group scale={0.82}>
           <SushiBox width={BOX_W} depth={BOX_D} openRef={lid} divider={DIVIDER}>
@@ -331,7 +409,23 @@ function Wake({ active }: { active: boolean }) {
   return null;
 }
 
-export default function HeroScene({ active = true, onReady, onIntroText }: { active?: boolean; onReady?: () => void; onIntroText?: () => void }) {
+const DEFAULT_FRAME: HeroFrame = { x0: 0.5, x1: 0.97, y0: 0.1, y1: 0.92 };
+
+export default function HeroScene({
+  active = true,
+  onReady,
+  onIntroText,
+  frame,
+  frameKey = 0,
+}: {
+  active?: boolean;
+  onReady?: () => void;
+  onIntroText?: () => void;
+  frame?: React.MutableRefObject<HeroFrame>;
+  frameKey?: number;
+}) {
+  const fallbackFrame = useRef(DEFAULT_FRAME);
+  const frameRef = frame ?? fallbackFrame;
   const [mobile] = useState(() => isMobileViewport());
   const [q] = useState(getQuality);
   const T = renderSettings(q);
@@ -410,6 +504,7 @@ export default function HeroScene({ active = true, onReady, onIntroText }: { act
       camera={{ position: [0, 6.2, 13.5], fov: mobile ? 40 : 32, near: 0.1, far: 60 }}
       gl={{ antialias: q !== 'low', powerPreference: 'high-performance', alpha: true }}
       onCreated={(state) => {
+        noShaderChecks(state.gl);
         invalidateRef.current = state.invalidate;
         // final stop: an inactive root neither renders nor accepts invalidate(), even if a later React update
         // (e.g. the shader warm-up finishing) re-applies the frameloop prop
@@ -420,9 +515,10 @@ export default function HeroScene({ active = true, onReady, onIntroText }: { act
       }}
     >
       <Wake active={active && !leaving && compiled} />
+      <Kick dep={frameKey} />
       <fog attach="fog" args={['#0b0909', 13, 30]} />
       <CinematicLights anim={anim} shadows={T.shadows} shadowRes={T.shadowRes} />
-      <Rig mobile={mobile} anim={anim} />
+      <Rig mobile={mobile} anim={anim} frameRef={frameRef} />
       <Table />
       <Composition mobile={mobile} anim={anim} onLid={() => playSound('open')} />
       {/* the set does not move after the intro, so the soft contact shadow is re-baked only while drawing */}
@@ -431,4 +527,11 @@ export default function HeroScene({ active = true, onReady, onIntroText }: { act
       <Warmup onDone={() => !leaving && setCompiled(true)} />
     </Canvas>
   );
+}
+
+/** One frame when the free frame changes (text reflowed, fonts loaded) without the canvas being resized. */
+function Kick({ dep }: { dep: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => invalidate(), [dep, invalidate]);
+  return null;
 }

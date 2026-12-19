@@ -154,8 +154,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 .washi .rv-in, .washi { color: #141516; }
 /* section reveal: content is visible by default; only once JS is running does it start slightly lowered */
-.rv-armed .rv:not(.rv-in) { opacity: 0.001; transform: translateY(18px); }
-.rv { transition: opacity 0.5s ease-out, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
-@media (prefers-reduced-motion: reduce) { .rv-armed .rv:not(.rv-in) { opacity: 1; transform: none; } }
+/* movement only: text is never transparent, so it is readable (and counts as visible) at every moment */
+.rv-armed .rv:not(.rv-in) { transform: translateY(18px); }
+.rv { transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .rv-armed .rv:not(.rv-in) { transform: none; } }
 @keyframes showcase-in { from { opacity: 0.001; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .showcase-in { animation: showcase-in 0.35s ease-out both; }
+/* route enter: transform only (no opacity), so nothing waits to become visible */
+@keyframes page-in { from { transform: translateY(8px); } to { transform: none; } }
+.page-in { animation: page-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }

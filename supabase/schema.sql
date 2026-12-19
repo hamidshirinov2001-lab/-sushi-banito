@@ -595,3 +595,10 @@ revoke all on function public.log_events(jsonb) from public;
 grant execute on function public.log_events(jsonb) to anon, authenticated;
 revoke all on function public.site_metrics(int) from public, anon;
 grant execute on function public.site_metrics(int) to authenticated;
+
+-- =====================================================================
+-- 6.1 — real product photos (applied live as migration product_photo_variants)
+-- =====================================================================
+alter table public.products add column if not exists image_meta jsonb;
+comment on column public.products.image_meta is 'Photo variants written by the admin upload (see src/lib/productImages.ts); null = no real photo yet';
+update storage.buckets set file_size_limit = 20971520 where id = 'product-images';

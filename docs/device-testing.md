@@ -1,0 +1,33 @@
+# Real-device test checklist (iPhone Safari · Android Chrome · Desktop Chrome)
+
+Automated tests run in headless Chromium with software WebGL (no GPU). They cannot replace a real phone.
+Tick each line on each device. Note the device model and browser version.
+
+| # | Check | iPhone Safari | Android Chrome | Desktop Chrome |
+|---|---|---|---|---|
+| 1 | Home opens; headline and "Sifariş et" visible at once (before 3D) | ☐ | ☐ | ☐ |
+| 2 | Hero 3D appears within a few seconds; whole box, board and pieces visible, nothing cut off | ☐ | ☐ | ☐ |
+| 3 | Rotate the phone (portrait ↔ landscape): hero re-frames, set stays fully visible | ☐ | ☐ | — |
+| 4 | Scroll the whole home page with a finger: no stalls, no jumps when the address bar hides | ☐ | ☐ | ☐ |
+| 5 | "Sushi təcrübəsi": ↻ / + / − buttons work; roll chips switch the model | ☐ | ☐ | ☐ |
+| 6 | Builder: add 5 rolls, they drop into the box; drag to rotate; total updates | ☐ | ☐ | ☐ |
+| 7 | Builder: leave the page idle 10 s — phone does not get warm, battery not drained (no constant rendering) | ☐ | ☐ | ☐ |
+| 8 | Switch to another app for 30 s and come back: 3D is still there (or the still image, never a blank box) | ☐ | ☐ | ☐ |
+| 9 | Menu: category tabs, search, product details, add to cart respond instantly | ☐ | ☐ | ☐ |
+| 10 | Cart: + / − / remove / "Geri qaytar" work; sticky "Sifarişi rəsmiləşdir" bar visible above the bottom nav | ☐ | ☐ | ☐ |
+| 11 | Checkout: typing in fields does not zoom the page (iPhone); errors appear next to fields | ☐ | ☐ | ☐ |
+| 12 | Back button from menu to home and back: scroll position restored, no reload flash | ☐ | ☐ | ☐ |
+| 13 | WhatsApp button opens WhatsApp with the order text | ☐ | ☐ | ☐ |
+| 14 | Low Power Mode (iPhone) / Battery saver (Android): site still usable, 3D may be simpler | ☐ | ☐ | — |
+| 15 | Admin: log in, open Orders and Products, upload one real product photo, see it on the menu | — | — | ☐ |
+
+## Measuring real Core Web Vitals
+
+1. Open https://pagespeed.web.dev and test `https://sushi-banito.vercel.app/` and `/menu/` (Mobile + Desktop).
+2. Record LCP, INP, CLS from the **field data** section once enough visits exist; until then the lab section.
+3. Targets: LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1.
+
+## If 3D shows only the still image on a device
+
+That is the designed fallback (no WebGL2, or the GPU context was lost). It is not an error. Note the device and
+browser; WebGL2 support can be checked at https://get.webgl.org/webgl2/.
