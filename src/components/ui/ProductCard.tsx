@@ -1,7 +1,6 @@
 'use client';
 import { playSound } from '@/lib/sound';
 import { useRef } from 'react';
-import { motion } from 'framer-motion';
 import type { Product } from '@/lib/types';
 import { useCart } from '@/store/cart';
 import { useUI } from '@/store/ui';
@@ -10,7 +9,7 @@ import { cx } from '@/lib/format';
 import { ProductImage } from './ProductImage';
 import { Badge, Price } from './bits';
 
-export function ProductCard({ product, large }: { product: Product; large?: boolean }) {
+export function ProductCard({ product, large, priority }: { product: Product; large?: boolean; priority?: boolean }) {
   const t = useT();
   const add = useCart((s) => s.addProduct);
   // selectors (not the whole store): a toast or cart change must not re-render every card on the page
@@ -35,12 +34,7 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-40px' }}
-      transition={{ duration: 0.6, ease: [0.2, 0.8, 0.2, 1] }}
-    >
+    <div className="h-full">
       <div
         ref={ref}
         onPointerMove={onMove}
@@ -66,7 +60,7 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
         <button onClick={() => openQuickView(product.id)} className={cx('relative mx-auto mt-6 block w-full', large ? 'aspect-[4/3]' : 'aspect-square')} aria-label={product.name}>
           <div className="absolute inset-x-10 bottom-2 hidden h-6 rounded-full bg-sushi/20 blur-2xl transition group-hover:bg-sushi/35 [@media(hover:hover)]:block" />
           <div className="tilt-z relative h-full w-full transition duration-500 group-hover:scale-[1.06]">
-            <ProductImage product={product} />
+            <ProductImage product={product} priority={priority} />
           </div>
         </button>
         <div className="mt-4 flex flex-1 flex-col">
@@ -96,6 +90,6 @@ export function ProductCard({ product, large }: { product: Product; large?: bool
           </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

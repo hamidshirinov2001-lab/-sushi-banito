@@ -31,3 +31,36 @@ export const KIND_CATEGORY: Partial<Record<VisualKind, CategoryId>> = {
   dragon: 'rolls',
   maki: 'rolls',
 };
+
+/**
+ * Runs `cb` once the page has not been scrolled for `quiet` ms (and the browser is idle).
+ * Used to create 3D scenes between scroll gestures, never in the middle of one.
+ * Returns a cancel function.
+ */
+export function whenScrollIdle(cb: () => void, quiet = 250): () => void {
+  let last = performance.now();
+  let timer = 0;
+  let cancelled = false;
+  const w = window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number };
+  const onScroll = () => {
+    last = performance.now();
+  };
+  const check = () => {
+    if (cancelled) return;
+    const wait = quiet - (performance.now() - last);
+    if (wait > 0) {
+      timer = window.setTimeout(check, wait + 20);
+      return;
+    }
+    window.removeEventListener('scroll', onScroll);
+    if (w.requestIdleCallback) w.requestIdleCallback(() => !cancelled && cb(), { timeout: 800 });
+    else cb();
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  timer = window.setTimeout(check, 0);
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+    window.removeEventListener('scroll', onScroll);
+  };
+}

@@ -74,7 +74,7 @@ export function ForYou() {
             <div className="flex items-center justify-between px-3 pb-3 pt-1">
               <span className="text-sm text-ivory-200">{p.price ? money(p.price) : '—'}</span>
               <button
-                className="grid h-8 w-8 place-items-center rounded-full bg-sushi text-white transition active:scale-90"
+                className="grid h-8 w-8 place-items-center rounded-full bg-sushi text-ink transition active:scale-90"
                 aria-label={`${p.name} səbətə əlavə et`}
                 onClick={() => {
                   useCart.getState().addProduct(p.id);

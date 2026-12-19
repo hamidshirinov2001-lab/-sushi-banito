@@ -39,7 +39,7 @@ export function BottomNav() {
     {showBar && (
       <Link
         href="/checkout"
-        className="pb-safe-bar fixed inset-x-3 bottom-[68px] z-50 flex items-center justify-between gap-3 rounded-2xl bg-sushi px-4 py-3 text-sm font-semibold text-white shadow-glow active:scale-[0.98] md:hidden"
+        className="pb-safe-bar fixed inset-x-3 bottom-[68px] z-50 flex items-center justify-between gap-3 rounded-2xl bg-sushi px-4 py-3 text-sm font-semibold text-ink shadow-glow active:scale-[0.98] md:hidden"
       >
         <span>{count} məhsul · {money(totals.subtotal)}</span>
         <span>Sifarişi rəsmiləşdir →</span>

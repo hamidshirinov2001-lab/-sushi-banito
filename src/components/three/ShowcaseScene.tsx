@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
@@ -8,11 +8,14 @@ import type { VisualKind } from '@/lib/types';
 import { createPiece } from './sushi';
 import { CinematicLights } from './CinematicLights';
 import { getQuality, renderSettings } from './quality';
-import { FrameCap, loopMode } from './FrameCap';
-import { prefersReducedMotion } from './utils';
 
-/** One model on a slate pedestal; swaps with a turn-and-scale transition. */
-function Model({ kind, onSwap }: { kind: VisualKind; onSwap?: () => void }) {
+/**
+ * One model on a slate pedestal; swaps with a turn-and-scale transition, and turns by a third when asked.
+ * Frames are drawn only while one of these transitions runs (on-demand rendering).
+ */
+function Model({ kind, spin, onSwap }: { kind: VisualKind; spin: number; onSwap?: () => void }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const turn = useRef(0);
   const [shown, setShown] = useState(kind);
   const ref = useRef<THREE.Group>(null);
   const phase = useRef<'in' | 'out' | 'idle'>('in');
@@ -23,14 +26,16 @@ function Model({ kind, onSwap }: { kind: VisualKind; onSwap?: () => void }) {
     if (o.userData.isRoll) o.rotation.x = 1.05;
     return o;
   }, [shown]);
-  const scale = obj.userData.isRoll ? 2.1 : shown === 'tempura-shrimp' ? 1.6 : 1.45;
+  const scale = obj.userData.isRoll ? 1.85 : shown === 'tempura-shrimp' ? 1.5 : 1.35;
 
   useEffect(() => {
     if (kind !== shown) {
       phase.current = 'out';
       t.current = 0;
     }
-  }, [kind, shown]);
+    invalidate();
+  }, [kind, shown, invalidate]);
+  useEffect(() => invalidate(), [spin, invalidate]);
 
   useFrame((_, dt) => {
     const g = ref.current;
@@ -51,7 +56,14 @@ function Model({ kind, onSwap }: { kind: VisualKind; onSwap?: () => void }) {
       g.rotation.y += dt * 4 * (1 - e);
       if (t.current >= 1) phase.current = 'idle';
     }
-    g.position.y = (obj.userData.isRoll ? 0.62 : 0.05) + Math.sin(performance.now() / 1400) * 0.03;
+    g.position.y = obj.userData.isRoll ? 0.62 : 0.05;
+    // ease toward the requested turn
+    // the turn button steps through three-quarter views, so the cut face always stays readable
+    const goal = [0, 0.75, -0.75][((spin % 3) + 3) % 3];
+    turn.current = THREE.MathUtils.lerp(turn.current, goal, 0.12);
+    g.rotation.z = 0;
+    if (phase.current === 'idle') g.rotation.y = turn.current;
+    if (phase.current !== 'idle' || Math.abs(goal - turn.current) > 0.002) invalidate();
   });
 
   return (
@@ -76,11 +88,17 @@ function Pedestal() {
   );
 }
 
-export default function ShowcaseScene({ kind, active, zoom, interactive }: { kind: VisualKind; active: boolean; zoom: number; interactive: boolean }) {
+/** Re-draws once on zoom changes and when the section scrolls back into view. */
+function Kick({ dep }: { dep: unknown }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => invalidate(), [dep, invalidate]);
+  return null;
+}
+
+export default function ShowcaseScene({ kind, active, zoom, spin = 0, interactive }: { kind: VisualKind; active: boolean; zoom: number; spin?: number; interactive: boolean }) {
   const q = getQuality();
   const T = renderSettings(q);
   const controls = useRef<OrbitImpl>(null);
-  const reduce = prefersReducedMotion();
 
   // zoom buttons move the camera along its view direction
   useEffect(() => {
@@ -97,23 +115,21 @@ export default function ShowcaseScene({ kind, active, zoom, interactive }: { kin
     <Canvas
       shadows={T.shadows}
       dpr={[1, T.dpr]}
-      frameloop={loopMode(active, T.fps)}
+      frameloop={active ? 'demand' : 'never'}
       camera={{ position: [0, 2.0, 6.0], fov: typeof window !== 'undefined' && window.innerWidth < 768 ? 48 : 34 }}
       gl={{ antialias: q !== 'low', alpha: true }}
     >
-      <FrameCap fps={T.fps} active={active} pauseOnScroll />
-      <CinematicLights shadows={T.shadows} shadowRes={T.shadowRes} envIntensity={0.6} />
+      <Kick dep={`${active}-${zoom}`} />
+      <CinematicLights shadows={T.shadows} shadowRes={T.shadowRes} envIntensity={0.5} exposure={0.8} />
       <Pedestal />
-      <Model kind={kind} />
+      <Model kind={kind} spin={spin} />
       <ContactShadows position={[0, -0.16, 0]} opacity={0.55} scale={6} blur={2.2} far={2} resolution={T.contactRes} />
       <OrbitControls
         ref={controls as never}
-        target={[0, 0.2, 0]}
+        target={[0, 0.45, 0]}
         enablePan={false}
         enableZoom={false}
         enableRotate={interactive}
-        autoRotate={!reduce}
-        autoRotateSpeed={0.9}
         minPolarAngle={0.5}
         maxPolarAngle={1.45}
         enableDamping

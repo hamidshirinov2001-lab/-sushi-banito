@@ -13,7 +13,7 @@ export interface LightAnim {
  * Food-commercial lighting: soft image-based fill, a warm key spotlight from above-front (contact shadows),
  * a cool rim light from behind for separation, and a low warm bounce. Intensities follow `anim.light`.
  */
-export function CinematicLights({ anim, shadows = true, shadowRes = 1024, envIntensity = 0.5 }: { anim?: React.MutableRefObject<LightAnim>; shadows?: boolean; shadowRes?: number; envIntensity?: number }) {
+export function CinematicLights({ anim, shadows = true, shadowRes = 1024, envIntensity = 0.5, exposure = 1 }: { anim?: React.MutableRefObject<LightAnim>; shadows?: boolean; shadowRes?: number; envIntensity?: number; exposure?: number }) {
   const { gl, scene } = useThree();
   const key = useRef<THREE.SpotLight>(null);
   const rim = useRef<THREE.SpotLight>(null);
@@ -25,12 +25,12 @@ export function CinematicLights({ anim, shadows = true, shadowRes = 1024, envInt
     const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env;
     gl.toneMapping = THREE.ACESFilmicToneMapping;
-    gl.toneMappingExposure = 1.0;
+    gl.toneMappingExposure = exposure;
     return () => {
       env.dispose();
       pm.dispose();
     };
-  }, [gl, scene]);
+  }, [gl, scene, exposure]);
 
   useFrame(() => {
     const l = anim ? anim.current.light : 1;

@@ -1,6 +1,7 @@
 'use client';
 import { ForYou } from './ForYou';
 import { useEffect, useMemo, useState } from 'react';
+import { Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
@@ -16,22 +17,18 @@ type Sort = 'default' | 'priceAsc' | 'priceDesc' | 'pieces';
 
 export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
   const t = useT();
-  const params = useSearchParams();
   const router = useRouter();
   const products = useCatalog((s) => s.products);
   const favorites = useUI((s) => s.favorites);
   const recent = useUI((s) => s.recent);
   const byId = useCatalog((s) => s.byId);
-  const [cat, setCat] = useState<CategoryId | 'all'>((params.get('cat') as CategoryId) || 'all');
+  // the full menu is rendered into the static HTML; the URL (?cat=, ?q=) is applied right after load by <UrlSync>
+  const [cat, setCat] = useState<CategoryId | 'all'>('all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('default');
   const [onlyBest, setOnlyBest] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  useEffect(() => {
-    const c = params.get('cat') as CategoryId | null;
-    if (c) setCat(c);
-  }, [params]);
 
   const cats = categories.filter((c) => c.inMenu && products.some((p) => p.category === c.id));
 
@@ -59,8 +56,11 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
 
   return (
     <div className="container-x pt-28 md:pt-36">
+      <Suspense fallback={null}>
+        <UrlSync onCat={setCat} onQuery={setQ} />
+      </Suspense>
       <div className="relative mb-10">
-        <span className="pointer-events-none absolute -top-8 left-0 font-jp text-8xl text-ivory/[0.04]">{favoritesOnly ? '好き' : '品書き'}</span>
+        <span aria-hidden className="pointer-events-none absolute -top-8 left-0 font-jp text-8xl text-ivory/[0.04]">{favoritesOnly ? '好き' : '品書き'}</span>
         <p className="eyebrow mb-3">{favoritesOnly ? t.nav.favorites : 'Sushi Banito'}</p>
         <h1 className="h-display text-5xl md:text-7xl">{favoritesOnly ? 'Seçilmişlər' : 'Menyu'}</h1>
       </div>
@@ -99,9 +99,10 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
       ) : (
         // plain grid: animating the layout of ~70 cards on every filter tap blocked phones for ~0.2 s
         <div key={`${cat}-${onlyBest}-${sort}`} className="menu-fade grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-          {list.map((p) => (
-            <div key={p.id} className="cv-auto">
-              <ProductCard product={p} />
+          {list.map((p, i) => (
+            <div key={p.id} className={i < 4 ? undefined : 'cv-auto'}>
+              {/* the first row is the LCP: load those images at once, the rest lazily */}
+              <ProductCard product={p} priority={i < 4} />
             </div>
           ))}
         </div>
@@ -121,4 +122,17 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
       )}
     </div>
   );
+}
+
+/** Reads ?cat= and ?q= after hydration (and on later in-page link changes) without blocking static rendering. */
+function UrlSync({ onCat, onQuery }: { onCat: (c: CategoryId | 'all') => void; onQuery: (q: string) => void }) {
+  const params = useSearchParams();
+  useEffect(() => {
+    const c = params.get('cat') as CategoryId | null;
+    onCat(c || 'all');
+    const q = params.get('q');
+    if (q) onQuery(q);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+  return null;
 }

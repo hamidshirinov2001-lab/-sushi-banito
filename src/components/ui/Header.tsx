@@ -43,7 +43,7 @@ export function Header() {
       )}
     >
       <div className="container-x flex items-center justify-between">
-        <Link href="/" aria-label="Sushi Banito">
+        <Link href="/">
           <Logo />
         </Link>
         <nav className="hidden items-center gap-8 md:flex">
@@ -71,7 +71,7 @@ export function Header() {
           <a href="tel:+994519759038" className="hidden rounded-full border border-ivory/10 px-4 py-2.5 text-sm text-ivory-200 transition hover:border-ivory/40 lg:block">
             +994 51 975 90 38
           </a>
-          <button onClick={() => setCartOpen(true)} className="btn-primary !px-5 !py-2.5" aria-label={t.nav.cart}>
+          <button onClick={() => setCartOpen(true)} className="btn-primary !px-5 !py-2.5">
             <span>{t.nav.cart}</span>
             <motion.span key={mounted ? count : 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }} className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs text-sushi">{mounted ? count : 0}</motion.span>
           </button>

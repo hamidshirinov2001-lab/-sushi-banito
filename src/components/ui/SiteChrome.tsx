@@ -48,7 +48,7 @@ export function OfflineNotice() {
 
 export function SkipLink() {
   return (
-    <a href="#main" className="sr-only z-[80] rounded-full bg-sushi px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
+    <a href="#main" className="sr-only z-[80] rounded-full bg-sushi px-4 py-2 text-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
       Əsas məzmuna keç
     </a>
   );

@@ -1,19 +1,27 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { ContactShadows, Html, PerformanceMonitor, Sparkles } from '@react-three/drei';
+import { ContactShadows, Html } from '@react-three/drei';
 import * as THREE from 'three';
 import gsap from 'gsap';
-import { useRouter } from 'next/navigation';
 import type { VisualKind } from '@/lib/types';
 import { SushiBox, FLOOR_Y } from './SushiBox';
 import { createPiece, KIND_LABEL, ROLL_HEIGHT } from './sushi';
-import { shisoTexture } from './textures';
-import { isMobileViewport, KIND_CATEGORY, prefersReducedMotion } from './utils';
+import { shisoTexture, woodTexture } from './textures';
+import { isMobileViewport, prefersReducedMotion } from './utils';
 import { CinematicLights, type LightAnim } from './CinematicLights';
-import { degradeQuality, getQuality, renderSettings } from './quality';
-import { FrameCap, loopMode } from './FrameCap';
+import { getQuality, renderSettings } from './quality';
 import { playSound } from '@/lib/sound';
+
+/*
+ * Signature hero: "Japanese food cinema".
+ * One still, art-directed composition: a hinoki box opens under a warm key light, and three signature pieces are
+ * served on a geta board in front of it, with lacquered chopsticks. Nothing floats, nothing spins.
+ *
+ * Rendering is fully on demand: frames are drawn only while the intro plays, while the camera eases toward the
+ * pointer (desktop) or the scroll position (desktop), or while a hovered piece lifts. When nothing moves the GPU and
+ * the main thread are idle, so taps, scrolling and page changes never wait for the 3D scene.
+ */
 
 const BOX_W = 5.2;
 const BOX_D = 3.4;
@@ -24,105 +32,120 @@ const INSIDE: VisualKind[] = [
   'cheese', 'hot-salmon', 'california', 'philadelphia',
   'hot-chicken', 'philadelphia', 'cheese', 'california',
 ];
-const FLOATING: VisualKind[] = ['philadelphia', 'california', 'tempura-shrimp', 'hot-salmon', 'cheese'];
-const FLOATING_MOBILE: VisualKind[] = ['philadelphia', 'tempura-shrimp', 'california'];
+const SERVED: VisualKind[] = ['philadelphia', 'tempura-shrimp', 'california'];
 
-/** Shared animation state driven by the GSAP intro timeline */
 export interface HeroAnim extends LightAnim {
-  enter: number; // box slides into the composition
+  enter: number; // box settles into the composition
   lid: number; // 0 closed → 1 open
-  rise: number; // floating pieces lift out
-  dolly: number; // camera moves closer
+  serve: number; // board with signature pieces slides in
+  dolly: number; // camera moves from wide to final framing
+  snap?: boolean; // jump the camera straight to its target on the next frame
 }
 
-function useHover(label: string | undefined) {
-  const [hover, setHover] = useState(false);
-  const bind = {
-    onPointerOver: (e: { stopPropagation: () => void }) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; },
-    onPointerOut: () => { setHover(false); document.body.style.cursor = ''; },
+/** Keeps drawing frames until `settled` returns true. */
+function useSettle() {
+  const invalidate = useThree((s) => s.invalidate);
+  return (settled: boolean) => {
+    if (!settled) invalidate();
   };
-  return { hover, bind, label };
 }
 
-/** A piece inside the box: lifts and glows softly when hovered */
-function BoxPiece({ kind, position, rotation }: { kind: VisualKind; position: [number, number, number]; rotation: [number, number, number] }) {
+/** A piece that lifts slightly and shows its name on hover (pointer devices). */
+function Piece({ kind, position, rotation, scale = 1, label = true }: { kind: VisualKind; position: [number, number, number]; rotation: [number, number, number]; scale?: number; label?: boolean }) {
   const obj = useMemo(() => createPiece(kind), [kind]);
   const ref = useRef<THREE.Group>(null);
-  const { hover, bind } = useHover(KIND_LABEL[kind]);
-  useFrame(() => {
+  const [hover, setHover] = useState(false);
+  const invalidate = useThree((s) => s.invalidate);
+  const settle = useSettle();
+  useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;
-    g.position.y = THREE.MathUtils.lerp(g.position.y, position[1] + (hover ? 0.16 : 0), 0.15);
-    g.scale.setScalar(THREE.MathUtils.lerp(g.scale.x, hover ? 1.0 : 0.92, 0.15));
+    const ty = position[1] + (hover ? 0.14 : 0);
+    g.position.y = THREE.MathUtils.lerp(g.position.y, ty, 1 - Math.exp(-Math.min(dt, 0.1) * 14));
+    settle(Math.abs(g.position.y - ty) < 0.002);
   });
   return (
-    <group ref={ref} position={position} rotation={rotation} scale={0.92} {...bind}>
+    <group
+      ref={ref}
+      position={position}
+      rotation={rotation}
+      scale={scale}
+      onPointerOver={(e) => {
+        e.stopPropagation();
+        setHover(true);
+        invalidate();
+      }}
+      onPointerOut={() => {
+        setHover(false);
+        invalidate();
+      }}
+    >
       <primitive object={obj} />
-      {hover && (
-        <>
-          <pointLight position={[0, 0.9, 0.4]} intensity={2.2} distance={1.8} color="#ffd9b0" />
-          {KIND_LABEL[kind] && (
-            <Html position={[0, ROLL_HEIGHT + 0.3, 0]} center distanceFactor={7} zIndexRange={[20, 0]}>
-              <div className="pointer-events-none whitespace-nowrap rounded-full border border-kin/40 bg-ink/85 px-3 py-1 text-xs text-ivory backdrop-blur">{KIND_LABEL[kind]}</div>
-            </Html>
-          )}
-        </>
-      )}
-    </group>
-  );
-}
-
-function FloatingPiece({ kind, index, total, anim, mobile }: { kind: VisualKind; index: number; total: number; anim: React.MutableRefObject<HeroAnim>; mobile: boolean }) {
-  const ref = useRef<THREE.Group>(null);
-  const router = useRouter();
-  const obj = useMemo(() => createPiece(kind), [kind]);
-  const { hover, bind } = useHover(KIND_LABEL[kind]);
-  const a = (index / Math.max(1, total - 1) - 0.5) * Math.PI * (mobile ? 1.1 : 1.2);
-  const radius = mobile ? 1.9 : 2.75;
-  const target = useMemo(() => new THREE.Vector3(Math.sin(a) * radius, (mobile ? 2.0 : 1.95) + Math.cos(a) * 0.5, -Math.cos(a) * 1.1 + 0.2), [a, radius, mobile]);
-  const start = useMemo(() => new THREE.Vector3((index / total - 0.5) * 2.5, FLOOR_Y + 0.3, 0), [index, total]);
-
-  useFrame(({ clock }) => {
-    const g = ref.current;
-    if (!g) return;
-    const t = THREE.MathUtils.clamp(anim.current.rise * 1.6 - index * 0.12, 0, 1);
-    const e = 1 - Math.pow(1 - t, 3);
-    const time = clock.elapsedTime;
-    g.position.lerpVectors(start, target, e);
-    g.position.y += Math.sin(time * 0.8 + index * 1.3) * 0.08 * e + (hover ? 0.15 : 0);
-    const s = THREE.MathUtils.lerp(g.scale.x, (hover ? 1.18 : 1) * (mobile ? 0.62 : 0.8) * (0.5 + 0.5 * e), 0.12);
-    g.scale.setScalar(s);
-    g.rotation.x = THREE.MathUtils.lerp(0, kind === 'tempura-shrimp' ? 0.4 : 1.0, e) + Math.sin(time * 0.6 + index) * 0.05;
-    g.rotation.y = Math.sin(time * 0.45 + index * 2) * 0.22;
-    g.rotation.z = -a * 0.25 * e;
-    g.visible = t > 0.001;
-  });
-  const cat = KIND_CATEGORY[kind];
-  return (
-    <group ref={ref} {...bind} onClick={(e) => { e.stopPropagation(); router.push(cat ? `/menu?cat=${cat}` : '/menu'); }}>
-      <primitive object={obj} />
-      {hover && (
-        <Html position={[0, ROLL_HEIGHT + 0.35, 0]} center distanceFactor={7} zIndexRange={[20, 0]}>
-          <div className="pointer-events-none whitespace-nowrap rounded-full border border-kin/40 bg-ink/85 px-4 py-1.5 text-sm text-ivory shadow-glow backdrop-blur">
-            {KIND_LABEL[kind]} <span className="ml-1 text-sushi">→</span>
-          </div>
+      {hover && label && KIND_LABEL[kind] && (
+        <Html position={[0, ROLL_HEIGHT + 0.32, 0]} center distanceFactor={7} zIndexRange={[20, 0]}>
+          <div className="pointer-events-none whitespace-nowrap rounded-full border border-kin/40 bg-ink/90 px-3 py-1 text-xs text-ivory">{KIND_LABEL[kind]}</div>
         </Html>
       )}
     </group>
   );
 }
 
-/** Serrated shiso leaves, like on the logo */
-function Leaf({ position, rotation, scale = 1, phase = 0 }: { position: [number, number, number]; rotation: [number, number, number]; scale?: number; phase?: number }) {
-  const ref = useRef<THREE.Mesh>(null);
+/** Geta serving board: a hinoki plank on two feet. */
+function Geta({ children }: { children?: React.ReactNode }) {
+  const wood = useMemo(() => new THREE.MeshPhysicalMaterial({ map: woodTexture('geta', '#c99a66'), roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5 }), []);
+  return (
+    <group>
+      <mesh material={wood} position={[0, 0.2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[4.1, 0.14, 1.25]} />
+      </mesh>
+      {[-1.55, 1.55].map((x) => (
+        <mesh key={x} material={wood} position={[x, 0.07, 0]} castShadow>
+          <boxGeometry args={[0.22, 0.14, 1.1]} />
+        </mesh>
+      ))}
+      <group position={[0, 0.27, 0]}>{children}</group>
+    </group>
+  );
+}
+
+/** Lacquered chopsticks with gold tips, resting on a small ceramic rest. */
+function Chopsticks() {
+  const [lacquer, gold, ceramic, geo] = useMemo(() => {
+    const g = new THREE.CylinderGeometry(0.022, 0.045, 3.1, 10);
+    g.rotateZ(Math.PI / 2);
+    return [
+      new THREE.MeshPhysicalMaterial({ color: '#160606', roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.15 }),
+      new THREE.MeshStandardMaterial({ color: '#c9a35b', metalness: 1, roughness: 0.3 }),
+      new THREE.MeshPhysicalMaterial({ color: '#efe9df', roughness: 0.35, clearcoat: 0.6 }),
+      g,
+    ];
+  }, []);
+  return (
+    <group position={[0.2, 0, 1.9]} rotation={[0, -0.12, 0]}>
+      <mesh material={ceramic} position={[1.25, 0.06, 0]} castShadow>
+        <capsuleGeometry args={[0.07, 0.22, 4, 10]} />
+      </mesh>
+      {[-0.07, 0.07].map((z, i) => (
+        <group key={z} position={[0, 0.13 + i * 0.01, z]} rotation={[0, 0, -0.045]}>
+          <mesh geometry={geo} material={lacquer} castShadow />
+          <mesh material={gold} position={[1.38, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.047, 0.047, 0.32, 10]} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
+
+/** Shiso leaf garnish (static). */
+function Leaf({ position, rotation, scale = 1 }: { position: [number, number, number]; rotation: [number, number, number]; scale?: number }) {
   const geo = useMemo(() => {
     const s = new THREE.Shape();
     const pts: THREE.Vector2[] = [];
     const n = 28;
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const w = Math.sin(Math.PI * Math.pow(t, 0.8)) * 0.55 * (i % 2 ? 0.86 : 1);
-      pts.push(new THREE.Vector2(w, t * 1.9));
+      pts.push(new THREE.Vector2(Math.sin(Math.PI * Math.pow(t, 0.8)) * 0.55 * (i % 2 ? 0.86 : 1), t * 1.9));
     }
     s.moveTo(0, 0);
     pts.forEach((p) => s.lineTo(p.x, p.y));
@@ -139,144 +162,269 @@ function Leaf({ position, rotation, scale = 1, phase = 0 }: { position: [number,
     return g;
   }, []);
   const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ map: shisoTexture(), color: '#b9c9a8', roughness: 0.6, clearcoat: 0.25, side: THREE.DoubleSide, envMapIntensity: 0.3 }), []);
-  useFrame(({ clock }) => {
-    if (ref.current) ref.current.rotation.z = rotation[2] + Math.sin(clock.elapsedTime * 0.8 + phase) * 0.05;
-  });
-  return <mesh ref={ref} geometry={geo} material={mat} position={position} rotation={rotation} scale={scale} castShadow />;
+  return <mesh geometry={geo} material={mat} position={position} rotation={rotation} scale={scale} castShadow />;
 }
 
-/** Camera: intro dolly, pointer/touch parallax, scroll-driven perspective change */
+/** Dark slate table: absorbs light, so the food is the only bright thing in frame. */
+function Table() {
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: '#121010', roughness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.6 }), []);
+  return (
+    <mesh material={mat} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.005, 0]} receiveShadow>
+      <circleGeometry args={[40, 48]} />
+    </mesh>
+  );
+}
+
+/** Camera: intro dolly, then eases toward pointer and scroll (desktop only), drawing frames only until it settles. */
 function Rig({ mobile, anim }: { mobile: boolean; anim: React.MutableRefObject<HeroAnim> }) {
-  const { camera, pointer } = useThree();
-  const far = useMemo(() => new THREE.Vector3(0, mobile ? 6.4 : 5.4, mobile ? 13.5 : 11), [mobile]);
-  const base = useMemo(() => new THREE.Vector3(0, mobile ? 5.2 : 4.5, mobile ? 10.4 : 8.8), [mobile]);
-  const top = useMemo(() => new THREE.Vector3(0, mobile ? 9.5 : 8.2, mobile ? 4.5 : 3.4), [mobile]);
-  const v = useMemo(() => new THREE.Vector3(), []);
+  const { camera, invalidate } = useThree();
+  const settle = useSettle();
+  const wide = useMemo(() => new THREE.Vector3(0, mobile ? 7.5 : 6.2, mobile ? 15 : 13.5), [mobile]);
+  const final = useMemo(() => new THREE.Vector3(mobile ? 0 : -0.9, mobile ? 5.6 : 4.6, mobile ? 10.8 : 11.2), [mobile]);
+  const high = useMemo(() => new THREE.Vector3(mobile ? 0 : -0.4, mobile ? 7.2 : 6.4, mobile ? 8.4 : 6.6), [mobile]);
+  const target = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
-  useFrame(() => {
-    const p = THREE.MathUtils.clamp(window.scrollY / window.innerHeight, 0, 1);
-    v.lerpVectors(far, base, anim.current.dolly);
-    v.lerp(top, p);
-    v.x += pointer.x * (mobile ? 0.3 : 0.75);
-    v.y += pointer.y * (mobile ? 0.18 : 0.35);
-    camera.position.lerp(v, 0.05);
-    look.set(0, 1.0 - p * 0.6, 0);
-    camera.lookAt(look);
+  const lookAt = useMemo(() => new THREE.Vector3(), []);
+  const input = useRef({ x: 0, y: 0, s: 0 });
+
+  useEffect(() => {
+    if (mobile) return;
+    const onMove = (e: PointerEvent) => {
+      input.current.x = (e.clientX / window.innerWidth) * 2 - 1;
+      input.current.y = (e.clientY / window.innerHeight) * 2 - 1;
+      invalidate();
+    };
+    const onScroll = () => {
+      input.current.s = Math.min(1, window.scrollY / window.innerHeight);
+      invalidate();
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [mobile, invalidate]);
+
+  useFrame((_, dt) => {
+    const a = anim.current;
+    const i = input.current;
+    target.lerpVectors(wide, final, a.dolly).lerp(high, i.s * 0.6);
+    target.x += i.x * 0.35;
+    target.y -= i.y * 0.18;
+    // time-based easing (same feel at 20 or 120 fps): settles in about a second, then no more frames are drawn
+    const k = a.snap ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 5);
+    a.snap = false;
+    camera.position.lerp(target, a.dolly < 1 ? 1 : k);
+    // phones: aim below the set so it sits in the upper half of the screen, above the headline
+    look.set(mobile ? 0 : 1.2, (mobile ? -2.3 : 0.9) - i.s * 0.4, mobile ? 0.6 : 0.3);
+    lookAt.lerp(look, a.dolly < 1 || k === 1 ? 1 : k);
+    camera.lookAt(lookAt);
+    settle(camera.position.distanceToSquared(target) < 1e-4 && lookAt.distanceToSquared(look) < 1e-4);
   });
   return null;
 }
 
-function HeroContent({ mobile, anim, onLid }: { mobile: boolean; anim: React.MutableRefObject<HeroAnim>; onLid: () => void }) {
+function Composition({ mobile, anim, onLid }: { mobile: boolean; anim: React.MutableRefObject<HeroAnim>; onLid: () => void }) {
   const lid = useRef(0);
-  const group = useRef<THREE.Group>(null);
-  const enterRef = useRef<THREE.Group>(null);
-  const { pointer } = useThree();
-  const floating = mobile ? FLOATING_MOBILE : FLOATING;
+  const box = useRef<THREE.Group>(null);
+  const board = useRef<THREE.Group>(null);
   const lidPlayed = useRef(false);
+  const wasabi = useMemo(() => createPiece('wasabi'), []);
+  const ginger = useMemo(() => createPiece('ginger'), []);
+  const soy = useMemo(() => createPiece('soy'), []);
 
   useFrame(() => {
-    lid.current = anim.current.lid;
-    if (!lidPlayed.current && anim.current.lid > 0.05) {
+    const a = anim.current;
+    lid.current = a.lid;
+    if (!lidPlayed.current && a.lid > 0.05) {
       lidPlayed.current = true;
       onLid();
     }
-    if (enterRef.current) {
-      const e = anim.current.enter;
-      enterRef.current.position.set(0, -1.6 * (1 - e), -4 * (1 - e));
-      enterRef.current.rotation.y = (1 - e) * -0.6;
+    if (box.current) {
+      box.current.position.y = -0.8 * (1 - a.enter);
+      box.current.rotation.y = -0.32 - (1 - a.enter) * 0.25;
     }
-    if (!group.current) return;
-    const p = THREE.MathUtils.clamp(window.scrollY / window.innerHeight, 0, 1);
-    group.current.rotation.y = THREE.MathUtils.lerp(group.current.rotation.y, -0.2 + p * 0.9 + pointer.x * 0.08, 0.06);
+    if (board.current) {
+      board.current.position.z = 2.45 + (1 - a.serve) * 1.4;
+      board.current.visible = a.serve > 0.001;
+      board.current.scale.setScalar(0.9 + 0.1 * a.serve);
+    }
   });
 
   const cols = 4;
   const cellX = (DIVIDER + BOX_W / 2) / cols;
   const cellZ = BOX_D / 3;
-
   return (
-    <group position={mobile ? [0, 2.2, 0] : [1.15, 0.1, 0]}>
-      <group ref={enterRef}>
-        <group ref={group} scale={mobile ? 0.54 : 0.86}>
+    <group position={mobile ? [0, 0, 0] : [3.2, 0, -0.5]} scale={mobile ? 0.7 : 0.92}>
+      <group ref={box} position={[0, 0, -0.6]}>
+        <group scale={0.82}>
           <SushiBox width={BOX_W} depth={BOX_D} openRef={lid} divider={DIVIDER}>
             {INSIDE.map((k, i) => (
-              <BoxPiece
+              <Piece
                 key={i}
                 kind={k}
                 position={[-BOX_W / 2 + cellX * ((i % cols) + 0.5), FLOOR_Y + ROLL_HEIGHT / 2, -BOX_D / 2 + cellZ * (Math.floor(i / cols) + 0.5)]}
                 rotation={[0.04 * Math.sin(i), i * 1.7, 0.04 * Math.cos(i)]}
+                scale={0.92}
               />
             ))}
-            <primitive object={useMemo(() => createPiece('wasabi'), [])} position={[DIVIDER + 0.5, FLOOR_Y, -0.9]} />
-            <primitive object={useMemo(() => createPiece('ginger'), [])} position={[DIVIDER + 0.5, FLOOR_Y, 0.1]} />
-            <primitive object={useMemo(() => createPiece('soy'), [])} position={[DIVIDER + 0.5, FLOOR_Y, 1.05]} scale={0.95} />
+            <primitive object={wasabi} position={[DIVIDER + 0.5, FLOOR_Y, -0.9]} />
+            <primitive object={ginger} position={[DIVIDER + 0.5, FLOOR_Y, 0.1]} />
+            <primitive object={soy} position={[DIVIDER + 0.5, FLOOR_Y, 1.05]} scale={0.95} />
           </SushiBox>
-          <Leaf position={[-0.9, 0.45, -1.7]} rotation={[-0.55, 0.1, 0.45]} scale={0.52} />
-          <Leaf position={[0.1, 0.45, -1.75]} rotation={[-0.55, -0.1, -0.4]} scale={0.46} phase={1.5} />
-          {floating.map((k, i) => (
-            <FloatingPiece key={k + i} kind={k} index={i} total={floating.length} anim={anim} mobile={mobile} />
-          ))}
         </group>
       </group>
+      <group ref={board} position={[-0.15, 0, 2.45]} rotation={[0, -0.18, 0]}>
+        <Geta>
+          {SERVED.map((k, i) => (
+            <Piece
+              key={k}
+              kind={k}
+              position={[(i - 1) * 1.25, k === 'tempura-shrimp' ? 0.12 : ROLL_HEIGHT / 2, 0]}
+              rotation={k === 'tempura-shrimp' ? [0, 0.6, 0] : [0.05, i * 0.9, 0]}
+              scale={k === 'tempura-shrimp' ? 0.95 : 1.05}
+            />
+          ))}
+          <Leaf position={[-1.75, 0.02, -0.25]} rotation={[-1.45, 0, 0.9]} scale={0.38} />
+        </Geta>
+      </group>
+      {!mobile && <Chopsticks />}
     </group>
   );
 }
 
-export default function HeroScene({ active = true, onReady, onIntroText }: { active?: boolean; onReady?: () => void; onIntroText?: () => void }) {
-  const [mobile] = useState(() => isMobileViewport());
-  const [q, setQ] = useState(getQuality);
-  const T = renderSettings(q);
-  const [fps, setFps] = useState(T.fps);
-  const anim = useRef<HeroAnim>({ light: 0, enter: 0, lid: 0, rise: 0, dolly: 0 });
-
+/**
+ * Compiles every shader before the first visible frame. compileAsync uses KHR_parallel_shader_compile where the
+ * browser has it, so shader linking happens off the main thread instead of freezing the page on the first draw.
+ */
+function Warmup({ onDone }: { onDone: () => void }) {
+  const { gl, scene, camera } = useThree();
   useEffect(() => {
-    const a = anim.current;
-    if (prefersReducedMotion()) {
-      Object.assign(a, { light: 1, enter: 1, lid: 1, rise: 1, dolly: 1 });
-      onIntroText?.();
-      return;
-    }
-    // intro runs on wall-clock time even when frames are slow (weak phones), so it always finishes on schedule
-    gsap.ticker.lagSmoothing(0);
-    // cinematic intro: darkness → spotlight → box enters → lid opens → pieces rise → camera moves in → type
-    const tl = gsap.timeline({ delay: 0.35 });
-    tl.to(a, { light: 1, duration: 1.6, ease: 'power2.inOut' })
-      .to(a, { enter: 1, duration: 1.7, ease: 'power3.out' }, 0.5)
-      .to(a, { lid: 1, duration: 1.9, ease: 'power3.inOut' }, 1.9)
-      .to(a, { dolly: 1, duration: 2.8, ease: 'power2.inOut' }, 2.2)
-      .to(a, { rise: 1, duration: 2.2, ease: 'power2.out' }, 3.0)
-      .call(() => onIntroText?.(), [], 3.3);
-    return () => {
-      tl.kill();
+    let done = false;
+    const finish = () => {
+      if (!done) {
+        done = true;
+        onDone();
+      }
     };
+    const r = gl as THREE.WebGLRenderer & { compileAsync?: (s: THREE.Object3D, c: THREE.Camera) => Promise<unknown> };
+    if (r.compileAsync) r.compileAsync(scene, camera).then(finish, finish);
+    else finish();
+    const t = setTimeout(finish, 4000); // never wait forever
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  return null;
+}
+
+/** Re-draws once when the scene becomes visible again (demand mode draws nothing by itself). */
+function Wake({ active }: { active: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (active) invalidate();
+  }, [active, invalidate]);
+  return null;
+}
+
+export default function HeroScene({ active = true, onReady, onIntroText }: { active?: boolean; onReady?: () => void; onIntroText?: () => void }) {
+  const [mobile] = useState(() => isMobileViewport());
+  const [q] = useState(getQuality);
+  const T = renderSettings(q);
+  const anim = useRef<HeroAnim>({ light: 0, enter: 0, lid: 0, serve: 0, dolly: 0 });
+  const invalidateRef = useRef<() => void>(() => {});
+  const [leaving, setLeaving] = useState(false);
+  const [compiled, setCompiled] = useState(false);
+  const tlRef = useRef<gsap.core.Timeline | null>(null);
+  const stopRef = useRef<() => void>(() => {});
+  const scrolledRef = useRef(false);
+  useEffect(() => {
+    const on = () => {
+      if (window.scrollY > 40) scrolledRef.current = true;
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+
+  // a tap on any link means the visitor is leaving: stop drawing at once (even before the intro has started),
+  // so the next page gets the whole device
+  useEffect(() => {
+    const onLeave = (e: Event) => {
+      if ((e.target as HTMLElement | null)?.closest?.('a[href]')) {
+        // switch the render loop off synchronously; a React state update would only land after the next page renders
+        stopRef.current();
+        tlRef.current?.pause();
+        setLeaving(true);
+      }
+    };
+    document.addEventListener('pointerdown', onLeave, true);
+    return () => document.removeEventListener('pointerdown', onLeave, true);
+  }, []);
+
+  useEffect(() => {
+    if (!compiled) return;
+    onReady?.();
+    const a = anim.current;
+    // reduced motion, or the visitor is already scrolling: no intro, just the final frame (one draw)
+    if (prefersReducedMotion() || scrolledRef.current) {
+      Object.assign(a, { light: 1, enter: 1, lid: 1, serve: 1, dolly: 1, snap: true });
+      onIntroText?.();
+      invalidateRef.current();
+      return;
+    }
+    // the intro follows wall-clock time even when frames are slow (weak phones), so it always finishes on schedule
+    gsap.ticker.lagSmoothing(0);
+    // short intro (≈3 s): light comes up, box settles, lid opens, board is served, camera finds its framing
+    const tl = gsap.timeline({ delay: 0.2, onUpdate: () => invalidateRef.current() });
+    tl.to(a, { light: 1, duration: 1.2, ease: 'power2.inOut' })
+      .to(a, { enter: 1, duration: 1.1, ease: 'power3.out' }, 0.15)
+      .to(a, { dolly: 1, duration: 2.4, ease: 'power2.inOut' }, 0.2)
+      .to(a, { lid: 1, duration: 1.3, ease: 'power3.inOut' }, 0.9)
+      .to(a, { serve: 1, duration: 1.0, ease: 'power3.out' }, 1.6)
+      .call(() => onIntroText?.(), [], 1.0);
+    tlRef.current = tl;
+    // scrolling during the intro: jump to its final frame (one draw) so the 3D never competes with the scroll
+    const onScroll = () => {
+      if (tl.isActive()) {
+        a.snap = true;
+        tl.progress(1);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      tl.kill();
+      window.removeEventListener('scroll', onScroll);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compiled]);
 
   return (
     <Canvas
       shadows={T.shadows}
       dpr={[1, T.dpr]}
-      frameloop={loopMode(active, fps)}
-      camera={{ position: [0, 5.4, 11], fov: mobile ? 42 : 34, near: 0.1, far: 60 }}
+      frameloop={active && !leaving && compiled ? 'demand' : 'never'}
+      camera={{ position: [0, 6.2, 13.5], fov: mobile ? 40 : 32, near: 0.1, far: 60 }}
       gl={{ antialias: q !== 'low', powerPreference: 'high-performance', alpha: true }}
-      onCreated={() => onReady?.()}
+      onCreated={(state) => {
+        invalidateRef.current = state.invalidate;
+        // final stop: an inactive root neither renders nor accepts invalidate(), even if a later React update
+        // (e.g. the shader warm-up finishing) re-applies the frameloop prop
+        stopRef.current = () => {
+          state.setFrameloop('never');
+          state.internal.active = false;
+        };
+      }}
     >
-      <FrameCap fps={fps} active={active} pauseOnScroll />
-      <PerformanceMonitor
-        onDecline={() => {
-          degradeQuality();
-          setQ(getQuality());
-          // still struggling on a phone: render fewer frames instead of stalling the page
-          if (T.touch) setFps((f) => Math.max(20, (f || 30) - 6));
-        }}
-        flipflops={3}
-      />
-      <fog attach="fog" args={['#0b0909', 14, 32]} />
+      <Wake active={active && !leaving && compiled} />
+      <fog attach="fog" args={['#0b0909', 13, 30]} />
       <CinematicLights anim={anim} shadows={T.shadows} shadowRes={T.shadowRes} />
       <Rig mobile={mobile} anim={anim} />
-      <HeroContent mobile={mobile} anim={anim} onLid={() => playSound('open')} />
-      <ContactShadows position={[0, -0.012, 0]} opacity={0.8} scale={18} blur={2.6} far={5} resolution={T.contactRes} color="#000" />
-      {T.sparkles > 0 && <Sparkles count={T.sparkles} scale={[9, 5, 6]} position={[0.8, 3, 0]} size={1.6} speed={0.2} color="#ffd9a8" opacity={0.35} />}
+      <Table />
+      <Composition mobile={mobile} anim={anim} onLid={() => playSound('open')} />
+      {/* the set does not move after the intro, so the soft contact shadow is re-baked only while drawing */}
+      <ContactShadows position={[0, 0.002, 0]} opacity={0.75} scale={18} blur={2.4} far={4} resolution={T.contactRes} color="#000" frames={Infinity} />
+      {/* last child: its effect runs after the lights have set the environment map, so the compiled programs match */}
+      <Warmup onDone={() => !leaving && setCompiled(true)} />
     </Canvas>
   );
 }

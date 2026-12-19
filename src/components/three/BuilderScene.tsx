@@ -149,6 +149,13 @@ export default function BuilderScene({
   const [mobile] = useState(() => isMobileViewport());
   const T = TIER[getQuality()];
   const R = renderSettings();
+  // a tap on a link means the visitor is leaving: stop drawing so the next page loads without competing frames
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    const on = (e: Event) => (e.target as HTMLElement | null)?.closest?.('a[href]') && setLeaving(true);
+    document.addEventListener('pointerdown', on, true);
+    return () => document.removeEventListener('pointerdown', on, true);
+  }, []);
   const controls = useRef<OrbitImpl | null>(null);
   const open = useRef(0);
   // keep removed pieces briefly so they can animate out
@@ -177,7 +184,7 @@ export default function BuilderScene({
     <Canvas
       shadows={T.shadows && !mobile}
       dpr={[1, R.dpr]}
-      frameloop={loopMode(true, R.fps)}
+      frameloop={leaving ? 'never' : loopMode(true, R.fps)}
       camera={{ position: [0, mobile ? 11.5 : 8.6, mobile ? 7.5 : 7.4], fov: 36 }}
       gl={{ antialias: true, alpha: true }}
     >

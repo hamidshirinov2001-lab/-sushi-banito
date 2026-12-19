@@ -55,15 +55,15 @@ body::before {
   .container-x { @apply mx-auto w-full max-w-[1320px] px-5 md:px-8; }
   .eyebrow { @apply text-[11px] font-medium uppercase tracking-[0.32em] text-leaf; }
   .h-display { @apply font-display font-extrabold uppercase leading-[0.95] tracking-[-0.01em]; }
-  .btn { @apply whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition duration-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50; }
-  .btn-primary { @apply btn bg-sushi text-white shadow-glow hover:bg-sushi-600; }
+  .btn { @apply whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition duration-150 ease-out active:scale-[0.96] active:duration-75 disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-sushi text-ink shadow-glow hover:bg-sushi-300; }
   .btn-ghost { @apply btn border border-ivory/20 text-ivory hover:border-ivory/60 hover:bg-ivory/5; }
   .btn-red { @apply btn bg-shu text-ivory hover:bg-shu-600; }
   .card { @apply rounded-3xl border border-ivory/[0.07] bg-gradient-to-b from-ink-700/80 to-ink-800/80; }
   .input { @apply w-full rounded-2xl border border-ivory/10 bg-ink-800 px-4 py-3.5 text-[15px] text-ivory outline-none transition placeholder:text-ivory-400/60 focus:border-sushi/70 focus:ring-2 focus:ring-sushi/20; }
   .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-ivory-400; }
   .chip { @apply whitespace-nowrap rounded-full border border-ivory/10 px-4 py-2 text-sm text-ivory-200 transition hover:border-ivory/30; }
-  .chip-active { @apply border-sushi bg-sushi text-white hover:border-sushi; }
+  .chip-active { @apply border-sushi bg-sushi text-ink hover:border-sushi; }
   .hairline { @apply h-px w-full bg-gradient-to-r from-transparent via-leaf/40 to-transparent; }
 }
 
@@ -137,3 +137,25 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .tilt-3d { transform-style: preserve-3d; }
   .tilt-3d .tilt-z { transform: translateZ(40px); }
 }
+
+/* hero entrance: transform-only, short, so the headline counts as painted immediately */
+@keyframes hero-rise { from { transform: translateY(0.18em); } to { transform: none; } }
+@keyframes hero-in { from { transform: translateY(10px); opacity: 0.001; } to { transform: none; opacity: 1; } }
+.hero-rise { animation: hero-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.hero-in { animation: hero-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .hero-rise, .hero-in { animation: none; } }
+
+/* ---------- 6.0 design system additions ---------- */
+/* washi paper: the one light chapter of the homepage, for rhythm against the dark cinematic frames */
+.washi {
+  background-color: #f1ece6;
+  background-image: radial-gradient(ellipse 80% 60% at 15% 0%, rgba(255, 255, 255, 0.7), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 100% 100%, rgba(201, 163, 91, 0.18), transparent 65%);
+}
+.washi .rv-in, .washi { color: #141516; }
+/* section reveal: content is visible by default; only once JS is running does it start slightly lowered */
+.rv-armed .rv:not(.rv-in) { opacity: 0.001; transform: translateY(18px); }
+.rv { transition: opacity 0.5s ease-out, transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .rv-armed .rv:not(.rv-in) { opacity: 1; transform: none; } }
+@keyframes showcase-in { from { opacity: 0.001; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.showcase-in { animation: showcase-in 0.35s ease-out both; }

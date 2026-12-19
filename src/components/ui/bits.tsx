@@ -51,7 +51,7 @@ export function SectionTitle({ eyebrow, title, jp, children }: { eyebrow: string
   return (
     <div className="mb-10 flex flex-col justify-between gap-6 md:mb-14 md:flex-row md:items-end">
       <div className="relative">
-        {jp && <span className="pointer-events-none absolute -left-2 -top-10 font-jp text-7xl text-ivory/[0.04] md:text-8xl">{jp}</span>}
+        {jp && <span aria-hidden className="pointer-events-none absolute -left-2 -top-10 font-jp text-7xl text-ivory/[0.04] md:text-8xl">{jp}</span>}
         <p className="eyebrow mb-4">{eyebrow}</p>
         <h2 className="h-display text-4xl md:text-6xl">{title}</h2>
       </div>

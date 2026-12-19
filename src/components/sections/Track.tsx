@@ -167,13 +167,13 @@ export function Track() {
                     <motion.span
                       animate={now ? { scale: [1, 1.12, 1] } : {}}
                       transition={{ repeat: Infinity, duration: 1.6 }}
-                      className={cx('relative z-10 grid h-12 w-12 shrink-0 place-items-center rounded-full text-xl', done ? 'bg-sushi text-white' : now ? 'bg-sushi/20 ring-2 ring-sushi' : 'bg-ink-700 text-ivory/40')}
+                      className={cx('relative z-10 grid h-12 w-12 shrink-0 place-items-center rounded-full text-xl', done ? 'bg-sushi text-ink' : now ? 'bg-sushi/20 ring-2 ring-sushi' : 'bg-ink-700 text-ivory/40')}
                     >
                       {done && s.key !== 'completed' ? '✓' : s.icon}
                     </motion.span>
                     <div className="pt-1.5">
                       <p className={cx('font-semibold', i > idx && 'text-ivory/40')}>
-                        {s.label} {now && <span className="ml-2 rounded-full bg-sushi px-2 py-0.5 text-[10px] font-bold uppercase text-white">indi</span>}
+                        {s.label} {now && <span className="ml-2 rounded-full bg-sushi px-2 py-0.5 text-[10px] font-bold uppercase text-ink">indi</span>}
                       </p>
                       <p className={cx('text-sm', i > idx ? 'text-ivory/30' : 'text-ivory-400')}>
                         {s.sub}

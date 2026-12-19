@@ -42,7 +42,7 @@ export function Footer() {
           </ul>
         </div>
       </div>
-      <div className="container-x mt-14 flex flex-col justify-between gap-3 text-xs text-ivory-400/70 md:flex-row">
+      <div className="container-x mt-14 flex flex-col justify-between gap-3 text-xs text-ivory-200/80 md:flex-row">
         <span>© {new Date().getFullYear()} Sushi Banito. Bütün hüquqlar qorunur.</span>
         <PrivacyToggle />
         <span>Sushi çatdırılması Bakı · Sushi sifarişi · Sushi Baku</span>
