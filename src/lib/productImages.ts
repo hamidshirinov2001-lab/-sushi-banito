@@ -2,7 +2,7 @@
  * Product photo pipeline (runs in the admin's browser at upload time; the site is static, so there is no server
  * to resize images on request).
  *
- *   products/<productId>/<stamp>/original.<ext>   the uploaded file, byte for byte (kept, never re-encoded)
+ *   products/<productId>/<stamp>/original.<ext>   the uploaded file, byte for byte, in the PRIVATE originals bucket
  *   products/<productId>/<stamp>/w400.webp …      resized variants, 400/800/1200/1800 px wide (never upscaled)
  *   products/<productId>/<stamp>/w400.avif …      the same in AVIF, where the admin's browser can encode it
  *
@@ -21,6 +21,7 @@ export interface ImageMeta {
   avif: boolean;
   lqip: string; // ~24 px blurred WebP/JPEG data URL shown while the photo loads
   original: string; // storage path of the untouched upload
+  originalBucket?: string; // the private bucket that holds it (absent: same bucket, photos uploaded by 6.1)
   originalType: string;
 }
 
@@ -50,22 +51,24 @@ async function encode(c: HTMLCanvasElement, type: 'image/webp' | 'image/avif', q
 export async function uploadProductPhoto(
   sb: SupabaseClient,
   bucket: string,
+  originalsBucket: string,
   productId: string,
   file: File,
   onProgress?: (msg: string) => void,
 ): Promise<{ imageUrl: string; meta: ImageMeta }> {
-  if (!productId) throw new Error('no_product_id');
+  // the same pattern is enforced by the storage policies on the server
+  if (!/^[a-z0-9_-]{1,80}$/.test(productId)) throw new Error('bad_product_id');
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const stamp = Date.now().toString(36);
   const dir = `products/${productId}/${stamp}`;
   const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' } as Record<string, string>)[file.type] ?? 'bin';
-  const put = async (path: string, body: Blob, type: string) => {
-    const { error } = await sb.storage.from(bucket).upload(path, body, { cacheControl: '31536000', upsert: false, contentType: type });
+  const put = async (path: string, body: Blob, type: string, to = bucket) => {
+    const { error } = await sb.storage.from(to).upload(path, body, { cacheControl: '31536000', upsert: false, contentType: type });
     if (error) throw error;
   };
 
   onProgress?.('Orijinal saxlanılır…');
-  await put(`${dir}/original.${ext}`, file, file.type);
+  await put(`${dir}/original.${ext}`, file, file.type, originalsBucket);
 
   const widths = WIDTHS.filter((w) => w <= bmp.width);
   if (!widths.length) widths.push(bmp.width); // small photo: one variant at its own size
@@ -94,7 +97,7 @@ export async function uploadProductPhoto(
   const tiny = canvasFor(bmp, 24);
   const lqip = tiny.toDataURL('image/webp', 0.5).startsWith('data:image/webp') ? tiny.toDataURL('image/webp', 0.5) : tiny.toDataURL('image/jpeg', 0.5);
   const base = sb.storage.from(bucket).getPublicUrl(`${dir}/`).data.publicUrl.replace(/\/?$/, '/');
-  const meta: ImageMeta = { v: 1, base, w: bmp.width, h: bmp.height, widths, avif, lqip, original: `${dir}/original.${ext}`, originalType: file.type };
+  const meta: ImageMeta = { v: 1, base, w: bmp.width, h: bmp.height, widths, avif, lqip, original: `${dir}/original.${ext}`, originalBucket: originalsBucket, originalType: file.type };
   bmp.close();
   return { imageUrl: `${base}w${widths[widths.length - 1]}.webp`, meta };
 }

@@ -28,7 +28,9 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
   const [sort, setSort] = useState<Sort>('default');
   const [onlyBest, setOnlyBest] = useState(false);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const cats = categories.filter((c) => c.inMenu && products.some((p) => p.category === c.id));
 

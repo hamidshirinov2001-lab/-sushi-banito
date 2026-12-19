@@ -11,7 +11,7 @@ import { useT } from '@/i18n';
 import { money, normalizePhone, cx } from '@/lib/format';
 import { flattenForOrder } from '@/lib/pricing';
 import { buildOrderMessage, whatsappUrl, PAYMENT_LABEL } from '@/lib/whatsapp';
-import { getSupabase } from '@/lib/supabase';
+import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { siteConfig } from '@/data/site';
 import { EmptyBox } from '@/components/ui/bits';
 import { PromoInput } from '@/components/ui/PromoInput';
@@ -19,6 +19,8 @@ import { Row } from '@/components/ui/CartDrawer';
 import type { CheckoutForm, PaymentMethod } from '@/lib/types';
 
 const FORM_KEY = 'banito-checkout-form';
+
+const PENDING_KEY = 'banito-pending-order';
 
 export function Checkout() {
   const t = useT();
@@ -29,11 +31,16 @@ export function Checkout() {
   const { zoneId, setZone, branchId, setBranch, clear } = useCart();
   const setLastOrder = useUI((s) => s.setLastOrder);
   const addOrder = useUI((s) => s.addOrder);
-  useEffect(() => track('checkout_start'), []);
+  useEffect(() => {
+    track('checkout_start');
+  }, []);
   const [mounted, setMounted] = useState(false);
   const [busy, setBusy] = useState(false);
   // one idempotency key per checkout attempt: a double tap or a retry after a network error never creates a second order
   const clientRef = useRef<string>('');
+  // synchronous guard: two quick taps can arrive before the `busy` state re-renders the button as disabled
+  const sending = useRef(false);
+  const lastSig = useRef('');
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof CheckoutForm, string>>>({});
   const [form, setForm] = useState<CheckoutForm>({ name: '', phone: '', address: '', apartment: '', zoneId: '', branchId: '', notes: '', payment: 'cash' });
@@ -84,10 +91,24 @@ export function Checkout() {
       if (first) document.getElementById(first === 'zoneId' ? 'zone' : first)?.focus();
       return;
     }
-    if (busy) return;
-    if (!clientRef.current) clientRef.current = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}-0000-4000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+    if (busy || sending.current) return;
+    sending.current = true;
+    // idempotency key: the same order (same items, zone, branch, phone, address) keeps the same key for 30 minutes,
+    // also after leaving and re-opening checkout, so a retry after a lost connection can never create a second order
+    const sig = JSON.stringify({ i: flattenForOrder(lines), zoneId, branchId, phone, a: form.address.trim() });
+    let ref = '';
+    try {
+      const p = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
+      if (p && p.sig === sig && Date.now() - p.at < 30 * 60_000) ref = p.ref;
+    } catch {}
+    if (!ref) ref = clientRef.current && lastSig.current === sig ? clientRef.current : typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}-0000-4000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+    clientRef.current = ref;
+    lastSig.current = sig;
+    try {
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ref, sig, at: Date.now() }));
+    } catch {}
 
-    const sb = getSupabase();
+    const sb = isSupabaseConfigured;
     // without a database the order goes by WhatsApp: open the window synchronously (avoids popup blockers)
     const win = sb ? null : window.open('', '_blank');
     setBusy(true);
@@ -96,7 +117,8 @@ export function Checkout() {
     let finalTotals = totals;
     let trackToken: string | null = null;
     if (sb) {
-      const { data, error: rpcError } = await sb.rpc('place_order', {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error: rpcError } = await rpc<any>('place_order', {
         payload: {
           name: form.name.trim(),
           phone,
@@ -114,6 +136,7 @@ export function Checkout() {
       });
       if (rpcError) {
         setBusy(false);
+        sending.current = false;
         const code = String(rpcError.message || '');
         if (code.startsWith('invalid_product')) {
           const bad = code.split(':')[1] || '';
@@ -132,7 +155,7 @@ export function Checkout() {
           rate_limited: 'Qısa müddətdə çox sifariş cəhdi oldu. Bir neçə dəqiqə sonra yenidən yoxlayın və ya bizə zəng edin.',
         };
         // network failure: the same key is reused on retry, so the server returns the order if it was already created
-        if (/fetch|network|Failed to/i.test(code)) {
+        if (rpcError.network || /fetch|network|Failed to|Load failed/i.test(code)) {
           setError(`Bağlantı xətası — internetinizi yoxlayıb yenidən basın (sifariş təkrarlanmayacaq) və ya zəng edin: ${siteConfig.phoneDisplay}`);
           return;
         }
@@ -156,6 +179,10 @@ export function Checkout() {
     addOrder({ token: trackToken, number: orderNumber, at: Date.now(), total: finalTotals.total, lines: JSON.parse(JSON.stringify(lines)) });
     if (saved) track('order_placed');
     clientRef.current = '';
+    sending.current = false;
+    try {
+      sessionStorage.removeItem(PENDING_KEY);
+    } catch {}
     clear();
     if (trackToken) {
       // the receipt goes to the chosen branch automatically; the customer follows it live
@@ -170,6 +197,8 @@ export function Checkout() {
   if (!views.length)
     return (
       <div className="container-x pt-32">
+        {/* e.g. the only item was taken off the menu while the order was being sent: say why the cart is now empty */}
+        {error && <p role="alert" className="mx-auto mb-6 max-w-md rounded-xl bg-shu/15 p-3 text-center text-sm text-ivory">{error}</p>}
         <EmptyBox title={t.cart.empty} sub={t.cart.emptySub}>
           <Link href="/menu" className="btn-primary mt-6">{t.nav.menu}</Link>
         </EmptyBox>
@@ -271,8 +300,8 @@ export function Checkout() {
             <span className="font-display text-4xl text-sushi">{money(totals.total)}</span>
           </div>
           {belowMin && <p className="text-xs text-shu">Minimum sifariş: {money(siteConfig.minOrder)}</p>}
-          {error && <p className="rounded-xl bg-shu/15 p-3 text-sm text-ivory">{error}</p>}
-          {getSupabase() ? (
+          {error && <p role="alert" className="rounded-xl bg-shu/15 p-3 text-sm text-ivory">{error}</p>}
+          {isSupabaseConfigured ? (
             <>
               <button type="submit" disabled={busy || belowMin} className="btn-primary w-full !py-4 text-base">
                 {busy ? t.checkout.sending : 'Sifarişi təsdiqlə'}

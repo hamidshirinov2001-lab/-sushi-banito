@@ -8,7 +8,9 @@ export function PrivacyToggle() {
   const off = useUI((s) => s.analyticsOff);
   const setOff = useUI((s) => s.setAnalyticsOff);
   const [m, setM] = useState(false);
-  useEffect(() => setM(true), []);
+  useEffect(() => {
+    setM(true);
+  }, []);
   if (!m) return <span />;
   return (
     <label className="flex cursor-pointer items-center gap-2" title="Yalnız anonim say: cookie, IP və şəxsi məlumat saxlanılmır">

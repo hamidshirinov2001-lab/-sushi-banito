@@ -22,7 +22,9 @@ export function BottomNav() {
   const setCartOpen = useUI((s) => s.setCartOpen);
   const { totals } = useCartView();
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   if (pathname?.startsWith('/admin') || pathname?.startsWith('/builder') || pathname?.startsWith('/checkout')) return null;
 
   const items = [
@@ -48,12 +50,12 @@ export function BottomNav() {
     <nav aria-label="Əsas naviqasiya" className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t border-ivory/10 bg-ink/90 backdrop-blur-xl md:hidden">
       <div className="grid grid-cols-5">
         {items.map((i) => (
-          <Link key={i.href} href={i.href} aria-current={pathname === i.href ? 'page' : undefined} className={cx('flex flex-col items-center gap-1 py-2.5 text-[10px]', pathname === i.href ? 'text-sushi' : 'text-ivory-400')}>
+          <Link key={i.href} href={i.href} aria-current={pathname === i.href ? 'page' : undefined} className={cx('flex flex-col items-center gap-1 py-2.5 text-[11px]', pathname === i.href ? 'text-sushi' : 'text-ivory-400')}>
             <Icon d={i.d} />
             {i.label}
           </Link>
         ))}
-        <button onClick={() => setCartOpen(true)} aria-label={`${t.nav.cart}${mounted && count ? `, ${count} məhsul` : ''}`} className="relative flex flex-col items-center gap-1 py-2.5 text-[10px] text-ivory-400">
+        <button onClick={() => setCartOpen(true)} aria-label={`${t.nav.cart}${mounted && count ? `, ${count} məhsul` : ''}`} className="relative flex flex-col items-center gap-1 py-2.5 text-[11px] text-ivory-400">
           <Icon d="M5 7h14l-1.5 12h-11zM9 7a3 3 0 016 0" />
           {t.nav.cart}
           {mounted && count > 0 && (

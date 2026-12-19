@@ -31,3 +31,13 @@ Tick each line on each device. Note the device model and browser version.
 
 That is the designed fallback (no WebGL2, or the GPU context was lost). It is not an error. Note the device and
 browser; WebGL2 support can be checked at https://get.webgl.org/webgl2/.
+
+## 6.2 — real phone checks to add
+
+These were tested only in emulation (Playwright, Chromium, 4× slower CPU, software GPU). On a real phone:
+
+1. Open the home page and tap **Sifariş et** within 1–2 seconds: the menu should open in under a second.
+2. Open the home page, wait about 6–8 seconds (the 3D set starts loading after 4 s of not touching the screen), then tap **Sifariş et**: the menu should open, never an error page.
+3. On a phone without WebGL2 (or with it disabled), the hero shows a still image of the set, not a blank space.
+4. Turn on *Reduce Motion* (iPhone: Settings → Accessibility → Motion; Android: Remove animations): the cart panel and windows open without sliding.
+5. Turn on airplane mode in checkout and press **Sifarişi təsdiqlə**: a connection message appears; the cart and form stay. Turn it off and press again: only one order is created.

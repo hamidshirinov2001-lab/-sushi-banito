@@ -9,7 +9,9 @@ export default function SuccessPage() {
   const t = useT();
   const last = useUI((s) => s.lastOrder);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   if (!mounted) return null;
 
   if (!last)

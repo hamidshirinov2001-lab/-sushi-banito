@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { BadgeId, Product, VisualKind } from '@/lib/types';
 import { categories, categoryById } from '@/data/categories';
 import { productFromRow, productToRow } from '@/lib/mappers';
-import { PRODUCT_BUCKET } from '@/lib/supabase';
+import { PRODUCT_BUCKET, ORIGINALS_BUCKET } from '@/lib/supabase';
 import { money, cx } from '@/lib/format';
 import { Panel, ErrorNote, useQuery, type SB } from './shared';
 
@@ -60,7 +60,7 @@ export function Products({ sb }: { sb: SB }) {
     setBusy(true);
     setErr(null);
     try {
-      const { imageUrl, meta } = await uploadProductPhoto(sb, PRODUCT_BUCKET, id, file, setProgress);
+      const { imageUrl, meta } = await uploadProductPhoto(sb, PRODUCT_BUCKET, ORIGINALS_BUCKET, id, file, setProgress);
       setEdit({ ...edit, id, imageUrl, imageMeta: meta });
     } catch {
       setErr('Şəkil yüklənmədi. İnternet bağlantısını yoxlayıb yenidən cəhd edin.');

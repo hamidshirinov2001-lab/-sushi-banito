@@ -6,7 +6,9 @@ import { useSound, playSound } from '@/lib/sound';
 export function SoundToggle({ className = '' }: { className?: string }) {
   const { on, toggle } = useSound();
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   const active = mounted && on;
   return (
     <button

@@ -52,6 +52,12 @@ body::before {
 ::selection { background: var(--sushi); color: var(--ink); }
 
 @layer components {
+  /* a 44×44 px tap area around a smaller round control (Apple HIG / WCAG 2.5.5), without changing how it looks */
+  .hit { position: relative; }
+  .hit::after { content: ''; position: absolute; inset: -4px; border-radius: 9999px; }
+  .hit-lg { position: relative; }
+  .hit-lg::after { content: ''; position: absolute; inset: -6px; border-radius: 9999px; }
+
   .container-x { @apply mx-auto w-full max-w-[1320px] px-5 md:px-8; }
   .eyebrow { @apply text-[11px] font-medium uppercase tracking-[0.32em] text-leaf; }
   .h-display { @apply font-display font-extrabold uppercase leading-[0.95] tracking-[-0.01em]; }

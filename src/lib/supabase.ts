@@ -1,9 +1,8 @@
+// Full supabase-js client: admin panel only (sign-in, storage uploads). Customer pages use '@/lib/backend'.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_URL as url, SUPABASE_ANON_KEY as key, isSupabaseConfigured } from './backend';
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-export const isSupabaseConfigured = Boolean(url && key && !url.includes('YOUR-PROJECT'));
+export { isSupabaseConfigured };
 
 let client: SupabaseClient | null = null;
 
@@ -14,4 +13,7 @@ export function getSupabase(): SupabaseClient | null {
   return client;
 }
 
+/** public: the resized WebP/AVIF variants shown on the site */
 export const PRODUCT_BUCKET = 'product-images';
+/** private (admin-only): the untouched originals, never reachable by a public URL */
+export const ORIGINALS_BUCKET = 'product-originals';

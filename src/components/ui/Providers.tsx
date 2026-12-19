@@ -1,6 +1,6 @@
 'use client';
 import { useEffect } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
@@ -43,7 +43,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
     load();
   }, [load]);
   return (
-    <>
+    // "reduce motion" in the phone's settings: drawers and dialogs appear without sliding or scaling (fades stay)
+    <MotionConfig reducedMotion="user">
       {children}
       {!isAdmin && (
         <>
@@ -52,6 +53,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
           <Toast />
         </>
       )}
-    </>
+    </MotionConfig>
   );
 }

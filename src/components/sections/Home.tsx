@@ -301,7 +301,7 @@ export function Delivery() {
                   <span className="w-20 shrink-0 text-sm font-semibold text-leaf">{fee === 0 ? 'Pulsuz' : `${fee} AZN`}</span>
                   <p className="text-sm leading-relaxed text-ivory-400">
                     {zs.map((z, i) => (
-                      <button key={z.id} onClick={() => setZone(z.id)} className={cx('hover:text-ivory', z.id === zoneId && 'font-semibold text-sushi')}>
+                      <button key={z.id} onClick={() => setZone(z.id)} className={cx('inline-flex min-h-[40px] items-center hover:text-ivory', z.id === zoneId && 'font-semibold text-sushi')}>
                         {z.name}
                         {i < zs.length - 1 ? ', ' : ''}
                       </button>

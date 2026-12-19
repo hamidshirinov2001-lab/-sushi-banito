@@ -35,7 +35,9 @@ export function ThreeGuard({ children, fallback, onFallback }: { children: React
     setDead(true);
   }, []);
 
-  useEffect(() => onFallback?.(lost || dead), [lost, dead, onFallback]);
+  useEffect(() => {
+    onFallback?.(lost || dead);
+  }, [lost, dead, onFallback]);
 
   useEffect(() => {
     const el = box.current;

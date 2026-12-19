@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useCart } from '@/store/cart';
 import { useCartView } from '@/lib/useCartView';
 import { useT } from '@/i18n';
-import { getSupabase } from '@/lib/supabase';
+import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { defaultPromos } from '@/data/delivery';
 import { promoDiscount } from '@/lib/pricing';
 import type { PromoCode } from '@/lib/types';
@@ -21,9 +21,11 @@ export function PromoInput() {
     if (!c) return;
     setState('busy');
     let found: PromoCode | null = null;
-    const sb = getSupabase();
-    if (sb) {
-      const { data } = await sb.rpc('check_promo', { p_code: c, p_subtotal: totals.subtotal });
+    if (isSupabaseConfigured) {
+      const { data } = await rpc<{ valid: boolean; type: 'percent' | 'fixed'; value: number; min_order: number }>('check_promo', {
+        p_code: c,
+        p_subtotal: totals.subtotal,
+      });
       if (data && data.valid) found = { code: c, type: data.type, value: Number(data.value), minOrder: Number(data.min_order), active: true, expiresAt: null };
     } else {
       found = defaultPromos.find((p) => p.code === c && p.active) ?? null;

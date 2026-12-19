@@ -53,7 +53,7 @@ export function ProductCard({ product, large, priority }: { product: Product; la
         <button
           onClick={() => toggleFavorite(product.id)}
           aria-label="Seçilmişlərə əlavə et"
-          className={cx('absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full border text-sm transition', fav ? 'border-shu bg-shu text-ivory' : 'border-ivory/10 bg-ink/50 text-ivory-200 hover:border-ivory/40')}
+          className={cx('hit absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full border text-sm transition', fav ? 'border-shu bg-shu text-ivory' : 'border-ivory/10 bg-ink/50 text-ivory-200 hover:border-ivory/40')}
         >
           {fav ? '♥' : '♡'}
         </button>

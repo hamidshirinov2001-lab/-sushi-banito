@@ -46,7 +46,9 @@ export function Builder() {
   const [extras, setExtras] = useState<Record<ExtraKey, boolean>>({ soy: true, wasabi: true, ginger: true, sauce: false });
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [sheet, setSheet] = useState(false);
-  useEffect(() => setWebgl(hasWebGL()), []);
+  useEffect(() => {
+    setWebgl(hasWebGL());
+  }, []);
 
   const list = products.filter((p) => p.inBuilder && p.category === cat);
   const qtyOf = (id: string) => items.find((i) => i.productId === id)?.qty ?? 0;
@@ -175,7 +177,7 @@ export function Builder() {
                   {q ? (
                     <Qty small value={q} onChange={(v) => setQty(p.id, v)} />
                   ) : (
-                    <button onClick={() => setQty(p.id, 1)} className="grid h-9 w-9 place-items-center rounded-full bg-sushi text-lg text-ink transition hover:scale-110" aria-label={`${p.name} əlavə et`}>+</button>
+                    <button onClick={() => setQty(p.id, 1)} className="hit grid h-9 w-9 place-items-center rounded-full bg-sushi text-lg text-ink transition hover:scale-110" aria-label={`${p.name} əlavə et`}>+</button>
                   )}
                 </div>
               );

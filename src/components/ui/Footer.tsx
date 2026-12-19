@@ -32,13 +32,13 @@ export function Footer() {
         </div>
         <div>
           <p className="eyebrow mb-4">Əlaqə</p>
-          <ul className="space-y-3 text-sm text-ivory-200">
-            <li><a href="tel:+994519759038" className="hover:text-sushi">+994 51 975 90 38</a></li>
-            <li><a href="https://wa.me/994519759038" target="_blank" rel="noreferrer" className="hover:text-sushi">WhatsApp</a></li>
-            <li><Link href="/menu" className="hover:text-sushi">Menyu</Link></li>
-            <li><Link href="/builder" className="hover:text-sushi">Öz qutunu qur</Link></li>
-            <li><Link href="/track" className="hover:text-sushi">Sifarişimi izlə</Link></li>
-            <li><Link href="/orders" className="hover:text-sushi">Sifarişlərim</Link></li>
+          <ul className="text-sm text-ivory-200">
+            <li><a href="tel:+994519759038" className="inline-flex min-h-[44px] items-center hover:text-sushi">+994 51 975 90 38</a></li>
+            <li><a href="https://wa.me/994519759038" target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-sushi">WhatsApp</a></li>
+            <li><Link href="/menu" className="inline-flex min-h-[44px] items-center hover:text-sushi">Menyu</Link></li>
+            <li><Link href="/builder" className="inline-flex min-h-[44px] items-center hover:text-sushi">Öz qutunu qur</Link></li>
+            <li><Link href="/track" className="inline-flex min-h-[44px] items-center hover:text-sushi">Sifarişimi izlə</Link></li>
+            <li><Link href="/orders" className="inline-flex min-h-[44px] items-center hover:text-sushi">Sifarişlərim</Link></li>
           </ul>
         </div>
       </div>

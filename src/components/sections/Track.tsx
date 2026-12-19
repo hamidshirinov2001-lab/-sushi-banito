@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { getSupabase } from '@/lib/supabase';
+import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { money, cx } from '@/lib/format';
 import { PAYMENT_LABEL } from '@/lib/whatsapp';
 import { useUI } from '@/store/ui';
@@ -49,10 +49,9 @@ function Lookup() {
   const [busy, setBusy] = useState(false);
   const go = async (e: React.FormEvent) => {
     e.preventDefault();
-    const sb = getSupabase();
-    if (!sb) return;
+    if (!isSupabaseConfigured) return;
     setBusy(true);
-    const { data } = await sb.rpc('track_lookup', { p_number: Number(no.replace(/\D/g, '')), p_phone: phone });
+    const { data } = await rpc<string>('track_lookup', { p_number: Number(no.replace(/\D/g, '')), p_phone: phone });
     setBusy(false);
     if (data) router.replace(`/track?t=${data}`);
     else setErr('Sifariş tapılmadı. Nömrəni və telefonu yoxlayın.');
@@ -83,9 +82,8 @@ export function Track() {
   const last = useUI((s) => s.lastOrder);
 
   const load = useCallback(async () => {
-    const sb = getSupabase();
-    if (!sb || !token) return setState('missing');
-    const { data, error } = await sb.rpc('track_order', { p_token: token });
+    if (!isSupabaseConfigured || !token) return setState('missing');
+    const { data, error } = await rpc<Tracked>('track_order', { p_token: token });
     if (error) return setState('error');
     if (!data) return setState('missing');
     setO(data as Tracked);

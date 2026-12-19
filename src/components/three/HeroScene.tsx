@@ -414,12 +414,15 @@ const DEFAULT_FRAME: HeroFrame = { x0: 0.5, x1: 0.97, y0: 0.1, y1: 0.92 };
 export default function HeroScene({
   active = true,
   onReady,
+  onMount,
   onIntroText,
   frame,
   frameKey = 0,
 }: {
   active?: boolean;
   onReady?: () => void;
+  /** the canvas exists from here on: from this point it must not be removed while it is still being set up */
+  onMount?: () => void;
   onIntroText?: () => void;
   frame?: React.MutableRefObject<HeroFrame>;
   frameKey?: number;
@@ -432,7 +435,12 @@ export default function HeroScene({
   const anim = useRef<HeroAnim>({ light: 0, enter: 0, lid: 0, serve: 0, dolly: 0 });
   const invalidateRef = useRef<() => void>(() => {});
   const [leaving, setLeaving] = useState(false);
+  const leavingRef = useRef(false);
   const [compiled, setCompiled] = useState(false);
+  useEffect(() => {
+    onMount?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const tlRef = useRef<gsap.core.Timeline | null>(null);
   const stopRef = useRef<() => void>(() => {});
   const scrolledRef = useRef(false);
@@ -452,6 +460,7 @@ export default function HeroScene({
         // switch the render loop off synchronously; a React state update would only land after the next page renders
         stopRef.current();
         tlRef.current?.pause();
+        leavingRef.current = true;
         setLeaving(true);
       }
     };
@@ -514,17 +523,23 @@ export default function HeroScene({
         };
       }}
     >
-      <Wake active={active && !leaving && compiled} />
-      <Kick dep={frameKey} />
-      <fog attach="fog" args={['#0b0909', 13, 30]} />
-      <CinematicLights anim={anim} shadows={T.shadows} shadowRes={T.shadowRes} />
-      <Rig mobile={mobile} anim={anim} frameRef={frameRef} />
-      <Table />
-      <Composition mobile={mobile} anim={anim} onLid={() => playSound('open')} />
-      {/* the set does not move after the intro, so the soft contact shadow is re-baked only while drawing */}
-      <ContactShadows position={[0, 0.002, 0]} opacity={0.75} scale={18} blur={2.4} far={4} resolution={T.contactRes} color="#000" frames={Infinity} />
-      {/* last child: its effect runs after the lights have set the environment map, so the compiled programs match */}
-      <Warmup onDone={() => !leaving && setCompiled(true)} />
+      {/* leaving before the intro: the canvas stays (removing it mid-setup crashes), but the set is never built,
+          so no geometry, textures or shader compilation compete with the next page */}
+      {!(leaving && !compiled) && (
+        <>
+          <Wake active={active && !leaving && compiled} />
+          <Kick dep={frameKey} />
+          <fog attach="fog" args={['#0b0909', 13, 30]} />
+          <CinematicLights anim={anim} shadows={T.shadows} shadowRes={T.shadowRes} />
+          <Rig mobile={mobile} anim={anim} frameRef={frameRef} />
+          <Table />
+          <Composition mobile={mobile} anim={anim} onLid={() => playSound('open')} />
+          {/* the set does not move after the intro, so the soft contact shadow is re-baked only while drawing */}
+          <ContactShadows position={[0, 0.002, 0]} opacity={0.75} scale={18} blur={2.4} far={4} resolution={T.contactRes} color="#000" frames={Infinity} />
+          {/* last child: its effect runs after the lights have set the environment map, so the compiled programs match */}
+          <Warmup onDone={() => !leavingRef.current && setCompiled(true)} />
+        </>
+      )}
     </Canvas>
   );
 }
@@ -532,6 +547,8 @@ export default function HeroScene({
 /** One frame when the free frame changes (text reflowed, fonts loaded) without the canvas being resized. */
 function Kick({ dep }: { dep: number }) {
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => invalidate(), [dep, invalidate]);
+  useEffect(() => {
+    invalidate();
+  }, [dep, invalidate]);
   return null;
 }

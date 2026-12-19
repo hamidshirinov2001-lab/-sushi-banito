@@ -13,36 +13,28 @@ type HeroFrame = { x0: number; x1: number; y0: number; y1: number };
 
 /** Shown when WebGL is unavailable: a still, lit composition of the box (no broken canvas). */
 function FallbackHero({ frame }: { frame?: React.CSSProperties }) {
-  // once the free frame is measured the still sits exactly where the 3D set will appear (never under the text)
-  const cls = frame
-    ? 'absolute left-1/2 top-1/2 h-auto max-h-full w-full -translate-x-1/2 -translate-y-1/2'
-    : 'absolute left-1/2 top-[28%] w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 md:left-[72%] md:top-[46%] md:w-[min(40vw,560px)]';
-  const svg = (
-    <svg viewBox="0 0 600 400" className={cls} aria-hidden>
-      <defs>
-        <radialGradient id="fg-glow" cx="50%" cy="60%" r="60%">
-          <stop offset="0" stopColor="#ffd9a8" stopOpacity=".28" />
-          <stop offset="1" stopColor="#ffd9a8" stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id="fg-wood" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#d2a675" />
-          <stop offset="1" stopColor="#9c7048" />
-        </linearGradient>
-      </defs>
-      <ellipse cx="300" cy="300" rx="290" ry="70" fill="url(#fg-glow)" />
-      <path d="M90 200 L510 200 L540 300 L60 300 Z" fill="url(#fg-wood)" />
-      <path d="M90 200 L510 200" stroke="#c9a35b" strokeWidth="2" />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <g key={i} transform={`translate(${130 + i * 68} 245)`}>
-          <ellipse rx="30" ry="18" fill={i % 2 ? '#ee5f2c' : '#d99a45'} />
-          <ellipse rx="24" ry="14" fill="#efe8da" />
-          <ellipse rx="11" ry="6.5" fill="#121a11" />
-          <ellipse rx="8" ry="4.5" fill={i % 3 ? '#f7f2e6' : '#f28b5a'} />
-        </g>
-      ))}
-    </svg>
+  // a still of this site's own 3D set (rendered from the same scene, not a photo): shown until the 3D is up,
+  // and for good on devices without WebGL2. Before the free frame is measured it sits in the usual spot
+  // (above the text on phones, right of it on wide screens); after that exactly where the 3D set will appear.
+  // The <img> element itself never changes, so the browser paints it once (no second "largest paint").
+  return (
+    <div
+      className="absolute left-[3%] top-[9%] h-[38%] w-[94%] md:left-[57%] md:top-[9%] md:h-[84%] md:w-[40.5%]"
+      style={frame}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/hero/set-still-840.webp"
+        srcSet="/hero/set-still-420.webp 420w, /hero/set-still-640.webp 640w, /hero/set-still-840.webp 840w"
+        sizes="(min-width: 768px) 40vw, 70vw"
+        width={840}
+        height={1052}
+        alt=""
+        fetchPriority="high"
+        className="absolute inset-0 h-full w-full object-contain [filter:drop-shadow(0_28px_30px_rgba(0,0,0,.6))]"
+      />
+    </div>
   );
-  return frame ? <div className="absolute" style={frame}>{svg}</div> : svg;
 }
 
 export function Hero() {
@@ -91,6 +83,8 @@ export function Hero() {
   const [ready, setReady] = useState(false); // 3D canvas is up → fade the lightweight still out
   const [mount3d, setMount3d] = useState(false); // progressive: content first, 3D after the first paint
   const [active, setActive] = useState(true);
+  const [abandoned, setAbandoned] = useState(false);
+  const sceneMounted = useRef(false);
   const onFallback = useCallback((on: boolean) => on && setReady(false), []);
 
   useEffect(() => {
@@ -103,13 +97,33 @@ export function Hero() {
     // so a quick first tap or scroll never competes with it; a tap on a link cancels it entirely
     const touch = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
     let cancelIdle = () => {};
-    const idle = !ok ? 0 : window.setTimeout(() => (cancelIdle = whenUserIdle(go, weak ? 2500 : touch ? 1200 : 300)), 100);
+    const idle = !ok ? 0 : window.setTimeout(() => (cancelIdle = whenUserIdle(go, weak ? 5000 : touch ? 4000 : 300)), 100);
     const io = new IntersectionObserver(([e]) => setActive(e.isIntersecting), { threshold: 0.02 });
     if (section.current) io.observe(section.current);
     return () => {
       clearTimeout(idle as number);
       cancelIdle();
       io.disconnect();
+    };
+  }, []);
+
+  // the visitor is leaving for another page: a scene that is not on screen yet is abandoned at once, so building it
+  // (a long main-thread task plus shader compilation on the GPU) never competes with the page they asked for
+  const readyRef = useRef(false);
+  readyRef.current = ready;
+  useEffect(() => {
+    const leave = (e: Event) => {
+      const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      // once the scene component exists it stops itself (removing a canvas mid-setup crashes)
+      if (!a || readyRef.current || sceneMounted.current || a.target === '_blank') return;
+      if (a.origin !== location.origin || a.pathname === location.pathname) return;
+      setAbandoned(true);
+    };
+    document.addEventListener('pointerdown', leave, true);
+    document.addEventListener('click', leave, true);
+    return () => {
+      document.removeEventListener('pointerdown', leave, true);
+      document.removeEventListener('click', leave, true);
     };
   }, []);
 
@@ -124,10 +138,10 @@ export function Hero() {
           <FallbackHero frame={frameStyle} />
         </div>
         {/* created only if the hero is on screen at that moment; kept (paused) once created */}
-        {webgl === true && mount3d && (active || ready) && (
+        {webgl === true && mount3d && !abandoned && (active || ready) && (
           // on a WebGL error or lost GPU context the still image above comes back instead of an empty frame
           <ThreeGuard fallback={null} onFallback={onFallback}>
-            <HeroScene active={active} frame={frame} frameKey={frameKey} onReady={() => setReady(true)} />
+            <HeroScene active={active} frame={frame} frameKey={frameKey} onReady={() => setReady(true)} onMount={() => (sceneMounted.current = true)} />
           </ThreeGuard>
         )}
       </div>

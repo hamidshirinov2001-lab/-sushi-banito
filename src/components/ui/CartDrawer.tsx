@@ -25,7 +25,9 @@ export function CartDrawer() {
   const zoneId = useCart((s) => s.zoneId);
   const [mounted, setMounted] = useState(false);
   const [undo, setUndo] = useState<{ line: CartLine; title: string } | null>(null);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   useEffect(() => {
     if (!undo) return;
     const t = setTimeout(() => setUndo(null), 6000);

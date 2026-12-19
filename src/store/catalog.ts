@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import type { Product, DeliveryZone, Branch } from '@/lib/types';
 import { defaultProducts } from '@/data/products';
 import { defaultZones, defaultBranches } from '@/data/delivery';
-import { getSupabase } from '@/lib/supabase';
+import { isSupabaseConfigured, select } from '@/lib/backend';
 import { productFromRow, zoneFromRow, branchFromRow } from '@/lib/mappers';
 
 interface CatalogState {
@@ -29,13 +29,14 @@ export const useCatalog = create<CatalogState>((set, get) => ({
   loaded: false,
   load: async () => {
     if (get().loaded) return;
-    const sb = getSupabase();
-    if (!sb) return set({ loaded: true });
+    if (!isSupabaseConfigured) return set({ loaded: true });
     try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      type Row = any;
       const [p, z, b] = await Promise.all([
-        sb.from('products').select('*').eq('active', true).order('sort'),
-        sb.from('delivery_zones').select('*').eq('active', true).order('sort'),
-        sb.from('branches').select('*').order('name'),
+        select<Row>('products', 'select=*&active=eq.true&order=sort.asc'),
+        select<Row>('delivery_zones', 'select=*&active=eq.true&order=sort.asc'),
+        select<Row>('branches', 'select=*&order=name.asc'),
       ]);
       if (p.error || z.error || b.error) throw p.error || z.error || b.error;
       // If the database is still empty, keep the local catalogue.

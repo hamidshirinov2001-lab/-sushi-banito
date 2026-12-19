@@ -18,7 +18,9 @@ export function QuickView() {
   const add = useCart((s) => s.addProduct);
   const notify = useUI((s) => s.notify);
   const [qty, setQty] = useState(1);
-  useEffect(() => setQty(1), [id]);
+  useEffect(() => {
+    setQty(1);
+  }, [id]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', onKey);

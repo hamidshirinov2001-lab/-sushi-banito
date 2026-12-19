@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { getSupabase } from '@/lib/supabase';
+import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { money } from '@/lib/format';
 import { useUI, type PastOrder } from '@/store/ui';
 import { useCart } from '@/store/cart';
@@ -54,10 +54,11 @@ function OrderRow({ o }: { o: PastOrder }) {
   const removeOrder = useUI((s) => s.removeOrder);
 
   useEffect(() => {
-    const sb = getSupabase();
-    if (!sb || !o.token) return;
+    if (!isSupabaseConfigured || !o.token) return;
     let alive = true;
-    sb.rpc('track_order', { p_token: o.token }).then(({ data }) => alive && data && setStatus((data as { status: string }).status));
+    rpc<{ status: string }>('track_order', { p_token: o.token }).then(({ data }) => {
+      if (alive && data) setStatus(data.status);
+    });
     return () => {
       alive = false;
     };
@@ -110,7 +111,9 @@ function OrderRow({ o }: { o: PastOrder }) {
 export function MyOrders() {
   const orders = useUI((s) => s.orders);
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   return (
     <div className="container-x pb-24 pt-28 md:pt-36">
       <p className="eyebrow mb-3">Sifariş tarixçəsi</p>

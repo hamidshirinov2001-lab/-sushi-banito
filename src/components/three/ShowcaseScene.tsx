@@ -36,7 +36,9 @@ function Model({ kind, spin, onSwap }: { kind: VisualKind; spin: number; onSwap?
     }
     invalidate();
   }, [kind, shown, invalidate]);
-  useEffect(() => invalidate(), [spin, invalidate]);
+  useEffect(() => {
+    invalidate();
+  }, [spin, invalidate]);
 
   useFrame((_, dt) => {
     const g = ref.current;
@@ -92,7 +94,9 @@ function Pedestal() {
 /** Re-draws once on zoom changes and when the section scrolls back into view. */
 function Kick({ dep }: { dep: unknown }) {
   const invalidate = useThree((s) => s.invalidate);
-  useEffect(() => invalidate(), [dep, invalidate]);
+  useEffect(() => {
+    invalidate();
+  }, [dep, invalidate]);
   return null;
 }
 

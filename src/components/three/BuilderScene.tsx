@@ -109,7 +109,9 @@ function FollowFill({ count, controls }: { count: number; controls: React.Mutabl
     return new THREE.Vector3(c.x * 0.35, 0.2, c.z * 0.35);
   }, [count]);
   const invalidate = useThree((st) => st.invalidate);
-  useEffect(() => invalidate(), [want, invalidate]);
+  useEffect(() => {
+    invalidate();
+  }, [want, invalidate]);
   useFrame((_, dt) => {
     const c = controls.current;
     if (!c) return;
@@ -142,7 +144,9 @@ function Extra({ kind, on, z }: { kind: VisualKind; on: boolean; z: number }) {
   const obj = useMemo(() => createPiece(kind), [kind]);
   const invalidate = useThree((st) => st.invalidate);
   useEffect(() => () => disposeObject(obj), [obj]);
-  useEffect(() => invalidate(), [on, invalidate]);
+  useEffect(() => {
+    invalidate();
+  }, [on, invalidate]);
   useFrame((_, dt) => {
     const g = ref.current;
     if (!g) return;

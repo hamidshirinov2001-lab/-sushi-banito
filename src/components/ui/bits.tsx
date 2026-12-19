@@ -33,7 +33,7 @@ export function Price({ product, className }: { product: Product; className?: st
 }
 
 export function Qty({ value, onChange, small }: { value: number; onChange: (v: number) => void; small?: boolean }) {
-  const s = small ? 'h-8 w-8 text-sm' : 'h-10 w-10';
+  const s = small ? 'hit-lg h-8 w-8 text-sm' : 'hit h-10 w-10';
   return (
     <div className="inline-flex items-center rounded-full border border-ivory/10 bg-ink-800">
       <button aria-label="Azalt" className={cx(s, 'grid place-items-center rounded-full text-ivory-200 hover:text-sushi')} onClick={() => onChange(value - 1)}>

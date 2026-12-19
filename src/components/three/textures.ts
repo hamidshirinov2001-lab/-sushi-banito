@@ -1,5 +1,6 @@
 /* Procedural canvas textures for realistic-looking sushi (no external assets). Client-only. */
 import * as THREE from 'three';
+import { getQuality } from './quality';
 
 type Ctx = CanvasRenderingContext2D;
 type Rand = () => number;
@@ -15,6 +16,15 @@ const hash = (s: string) => [...s].reduce((h, c) => (Math.imul(h ^ c.charCodeAt(
 
 const cache = new Map<string, THREE.CanvasTexture>();
 
+let scale: number | null = null;
+function textureScale() {
+  if (scale === null) {
+    const touch = typeof window !== 'undefined' && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+    scale = !touch ? 1 : getQuality() === 'low' ? 0.5 : 0.75;
+  }
+  return scale;
+}
+
 export function canvasTexture(
   key: string,
   w: number,
@@ -26,9 +36,13 @@ export function canvasTexture(
   const hit = cache.get(k);
   if (hit) return hit;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  // phones: the same drawing at a lower pixel density (objects cover only a few hundred screen pixels there),
+  // which cuts GPU memory for these textures by ~45% (75%) or ~75% (50% on weak phones)
+  const s = textureScale();
+  c.width = Math.max(16, Math.round(w * s));
+  c.height = Math.max(16, Math.round(h * s));
   const ctx = c.getContext('2d')!;
+  ctx.scale(c.width / w, c.height / h);
   draw(ctx, w, h, rng(hash(key)));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = opts.data ? THREE.NoColorSpace : THREE.SRGBColorSpace;
