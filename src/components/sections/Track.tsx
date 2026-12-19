@@ -7,6 +7,7 @@ import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { money, cx } from '@/lib/format';
 import { PAYMENT_LABEL } from '@/lib/whatsapp';
 import { useUI } from '@/store/ui';
+import { siteConfig } from '@/data/site';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface Tracked {
@@ -14,6 +15,7 @@ interface Tracked {
   status: string;
   status_times: Record<string, string>;
   created_at: string;
+  cancelled_at?: string | null;
   customer_name: string;
   address: string;
   apartment: string | null;
@@ -32,12 +34,47 @@ interface Tracked {
 }
 
 const STEPS = [
-  { key: 'confirmed', label: 'Filiala göndərildi', sub: 'Qəbz filialın mətbəxinə çatdı', icon: '🧾', match: ['new', 'confirmed'] },
+  { key: 'confirmed', label: 'Filiala göndərildi', sub: 'Qəbz filialın mətbəxinə çatdı', icon: '🧾', match: ['confirmed'] },
   { key: 'preparing', label: 'Hazırlanır', sub: 'Aşpazlar sifarişinizi hazırlayır', icon: '🔪', match: ['preparing'] },
   { key: 'ready', label: 'Hazırdır', sub: 'Qablaşdırılıb, kuryer gözlənilir', icon: '🍱', match: ['ready'] },
   { key: 'on_the_way', label: 'Kuryerdə', sub: 'Sifariş yoldadır', icon: '🛵', match: ['on_the_way'] },
   { key: 'completed', label: 'Çatdırıldı', sub: 'Nuş olsun!', icon: '✓', match: ['completed'] },
 ];
+
+/** The receipt the customer sends to the work WhatsApp: the message itself proves the phone number is real. */
+function receiptText(o: Tracked) {
+  const L = [`Salam! Saytdan sifariş verdim — №${o.order_number}`, ''];
+  if (o.customer_name) L.push(`Ad: ${o.customer_name}`);
+  L.push(`Ünvan: ${o.address}${o.apartment ? `, ${o.apartment}` : ''}${o.zone_name ? ` (${o.zone_name})` : ''}`);
+  if (o.branch) L.push(`Filial: ${o.branch}`);
+  L.push('');
+  for (const it of o.items ?? []) L.push(`${it.qty} × ${it.name}${it.group ? ` (${it.group})` : ''} — ${Number(it.line_total).toFixed(2)} ₼`);
+  L.push('');
+  if (Number(o.discount) > 0) L.push(`Endirim${o.promo_code ? ` (${o.promo_code})` : ''}: −${Number(o.discount).toFixed(2)} ₼`);
+  L.push(`Çatdırılma: ${Number(o.delivery_fee) ? `${Number(o.delivery_fee).toFixed(2)} ₼` : 'pulsuz'}`);
+  L.push(`YEKUN: ${Number(o.total).toFixed(2)} ₼ · ${PAYMENT_LABEL[o.payment] ?? o.payment}`);
+  if (o.notes) L.push(`Qeyd: ${o.notes}`);
+  return L.join('\n');
+}
+const waHref = (o: Tracked) => `https://wa.me/${siteConfig.phone.replace(/\D/g, '')}?text=${encodeURIComponent(receiptText(o))}`;
+
+function CancelledNotice({ number }: { number?: number | null }) {
+  return (
+    <div className="container-x pb-24 pt-28 md:pt-36">
+      <div role="alert" className="card mx-auto max-w-xl p-8 text-center md:p-10">
+        <p className="text-4xl" aria-hidden>✕</p>
+        <h1 className="mt-3 font-display text-3xl font-bold md:text-4xl">Sifariş ləğv edildi</h1>
+        <p className="mt-3 text-ivory-200">
+          {number ? `№${number} sifarişiniz` : 'Bu sifariş'} operator tərəfindən ləğv edilib. Sual yaranarsa, bizə zəng edin.
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <a href={`tel:${siteConfig.phone}`} className="btn-ghost">📞 {siteConfig.phoneDisplay}</a>
+          <Link href="/menu" className="btn-primary">Menyuya qayıt</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const hm = (s?: string) => (s ? new Date(s).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -80,6 +117,7 @@ export function Track() {
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading');
   const [updated, setUpdated] = useState<Date | null>(null);
   const last = useUI((s) => s.lastOrder);
+  const mine = useUI((s) => s.orders.find((x) => x.token === token) ?? null);
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured || !token) return setState('missing');
@@ -99,6 +137,11 @@ export function Track() {
     load();
   }, [token, load]);
 
+  // arriving from checkout (scrolled down at the confirm button): start at the top, where the WhatsApp step is
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [token, state]);
+
   // live updates every 15 s until the order is finished
   useEffect(() => {
     if (!o || o.status === 'completed' || o.status === 'cancelled') return;
@@ -111,6 +154,8 @@ export function Track() {
     };
   }, [o, load]);
 
+  // an order from this device that no longer exists was deleted by the operator: same message as a cancellation
+  if (token && state === 'missing' && mine) return <CancelledNotice number={mine.number} />;
   if (!token || state === 'missing')
     return (
       <div className="container-x pb-24 pt-28 md:pt-36">
@@ -126,9 +171,10 @@ export function Track() {
   if (state === 'loading' || !o) return <div className="container-x pt-32"><div className="shimmer h-96 rounded-3xl" /></div>;
   if (state === 'error') return <div className="container-x pt-32 text-center text-ivory-400">Bağlantı xətası. Səhifəni yeniləyin.</div>;
 
-  const cancelled = o.status === 'cancelled';
-  const idx = cancelled ? -1 : STEPS.findIndex((s) => s.match.includes(o.status));
-  const timeOf = (k: string) => o.status_times?.[k] || (k === 'confirmed' ? o.status_times?.new : undefined);
+  if (o.status === 'cancelled') return <CancelledNotice number={o.order_number} />;
+  const waiting = o.status === 'new';
+  const idx = STEPS.findIndex((s) => s.match.includes(o.status));
+  const timeOf = (k: string) => o.status_times?.[k];
 
   return (
     <div className="container-x pb-24 pt-28 md:pt-36 print:p-0">
@@ -137,7 +183,8 @@ export function Track() {
           <p className="eyebrow mb-3">Sifariş izləmə</p>
           <h1 className="h-display text-4xl md:text-6xl">Sifariş №{o.order_number}</h1>
           <p className="mt-2 text-sm text-ivory-400">
-            {o.customer_name && `${o.customer_name}, `}qəbul edilib {hm(o.created_at)} · {o.branch}
+            {o.customer_name && `${o.customer_name}, `}
+            {waiting ? `göndərilib ${hm(o.created_at)} · operator təsdiqi gözlənilir` : `qəbul edilib ${hm(timeOf('confirmed') || o.created_at)} · ${o.branch}`}
           </p>
         </div>
         <div className="flex gap-2">
@@ -149,10 +196,22 @@ export function Track() {
       <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
         {/* timeline */}
         <section className="card p-6 md:p-8 print:hidden">
-          {cancelled ? (
-            <div className="rounded-2xl bg-shu/20 p-6 text-center">
-              <p className="font-display text-2xl font-bold">Sifariş ləğv edildi</p>
-              <p className="mt-2 text-sm text-ivory-200">Suallarınız üçün filiala zəng edin.</p>
+          {waiting ? (
+            <div>
+              <p className="eyebrow mb-2">Son addım</p>
+              <h2 className="font-display text-2xl font-bold md:text-3xl">Qəbzi WhatsApp ilə bizə göndərin</h2>
+              <p className="mt-3 text-ivory-200">
+                Sifarişiniz operatora çatdı. Aşağıdakı düyməni basın — qəbz mətni hazır yazılıb, WhatsApp-da yalnız “Göndər”i basın. Operator
+                mesajınızı alıb nömrə və ünvanı yoxladıqdan sonra sifarişi filiala göndərəcək; mərhələlər burada görünəcək.
+              </p>
+              <a href={waHref(o)} target="_blank" rel="noopener noreferrer" className="btn mt-6 w-full bg-[#25D366] !py-4 text-base font-bold text-ink hover:bg-[#2ee077]">
+                WhatsApp ilə qəbzi göndər →
+              </a>
+              <ol className="mt-6 space-y-2 text-sm text-ivory-400">
+                <li>✓ Sifariş qeydə alındı · {hm(o.created_at)}</li>
+                <li>… Operator WhatsApp mesajınızı gözləyir</li>
+                <li className="text-ivory/30">Filiala göndəriləcək, sonra hazırlanma və çatdırılma</li>
+              </ol>
             </div>
           ) : (
             <ol className="relative space-y-1">
@@ -184,7 +243,7 @@ export function Track() {
             </ol>
           )}
           <p className="mt-6 text-xs text-ivory-400">
-            {o.status === 'completed' || cancelled ? 'Son vəziyyət.' : 'Səhifə hər 15 saniyədə avtomatik yenilənir.'}
+            {o.status === 'completed' ? 'Son vəziyyət.' : 'Səhifə hər 15 saniyədə avtomatik yenilənir.'}
             {updated && ` Son yoxlama: ${updated.toLocaleTimeString('az-AZ')}`}
           </p>
         </section>

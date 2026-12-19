@@ -185,7 +185,7 @@ export function Checkout() {
     } catch {}
     clear();
     if (trackToken) {
-      // the receipt goes to the chosen branch automatically; the customer follows it live
+      // the receipt goes to the operator; the tracking page asks the customer to send it on WhatsApp (proves the number)
       router.push(`/track?t=${trackToken}`);
       return;
     }
@@ -306,7 +306,7 @@ export function Checkout() {
               <button type="submit" disabled={busy || belowMin} className="btn-primary w-full !py-4 text-base">
                 {busy ? t.checkout.sending : 'Sifarişi təsdiqlə'}
               </button>
-              <p className="text-center text-xs text-ivory-400">Qəbz avtomatik yaradılır və seçdiyiniz filiala göndərilir. Sifarişin vəziyyətini canlı izləyə biləcəksiniz.</p>
+              <p className="text-center text-xs text-ivory-400">Təsdiqdən sonra qəbzi bir toxunuşla WhatsApp-a göndərəcəksiniz. Operator nömrə və ünvanı yoxlayıb sifarişi filiala göndərəcək, mərhələləri canlı izləyəcəksiniz.</p>
             </>
           ) : (
             <>

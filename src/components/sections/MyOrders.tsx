@@ -9,7 +9,7 @@ import { useCatalog } from '@/store/catalog';
 import type { CartLine } from '@/lib/types';
 
 const STATUS: Record<string, { label: string; tone: string }> = {
-  new: { label: 'Filiala göndərildi', tone: 'text-kin' },
+  new: { label: 'Operator təsdiqi gözlənilir', tone: 'text-ivory-200' },
   confirmed: { label: 'Filiala göndərildi', tone: 'text-kin' },
   preparing: { label: 'Hazırlanır', tone: 'text-sushi' },
   ready: { label: 'Hazırdır', tone: 'text-sushi' },
@@ -56,8 +56,10 @@ function OrderRow({ o }: { o: PastOrder }) {
   useEffect(() => {
     if (!isSupabaseConfigured || !o.token) return;
     let alive = true;
-    rpc<{ status: string }>('track_order', { p_token: o.token }).then(({ data }) => {
-      if (alive && data) setStatus(data.status);
+    rpc<{ status: string }>('track_order', { p_token: o.token }).then(({ data, error }) => {
+      if (!alive || error) return;
+      // no such order any more: the operator deleted it
+      setStatus(data ? data.status : 'cancelled');
     });
     return () => {
       alive = false;
@@ -95,7 +97,7 @@ function OrderRow({ o }: { o: PastOrder }) {
         >
           Təkrar sifariş
         </button>
-        {o.token && (
+        {o.token && status !== 'cancelled' && (
           <Link href={`/track?t=${o.token}`} className="btn-ghost !px-4 !py-2 text-sm">
             {live ? 'Canlı izlə' : 'Ətraflı'}
           </Link>

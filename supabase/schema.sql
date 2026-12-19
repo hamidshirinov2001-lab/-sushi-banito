@@ -634,3 +634,8 @@ drop policy if exists "admin upload product images" on storage.objects;
 create policy "admin upload product images" on storage.objects for insert to authenticated
   with check (bucket_id = 'product-images' and public.is_admin()
     and name ~ '^products/[a-z0-9_-]{1,80}/[a-z0-9]{4,16}/w[0-9]{1,4}\.(webp|avif)$');
+
+-- 6.3: operator verification flow (applied as migration operator_verification_flow)
+--  * ops_ack no longer flips 'new' -> 'confirmed' on import
+--  * ops_set_statuses: program 'new' -> site 'new', 'sent' -> 'confirmed'
+--  * track_order returns only number/status/time for cancelled orders
