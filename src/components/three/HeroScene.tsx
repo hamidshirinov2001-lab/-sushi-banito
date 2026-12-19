@@ -255,8 +255,12 @@ function Composition({ mobile, anim, onLid }: { mobile: boolean; anim: React.Mut
   const cols = 4;
   const cellX = (DIVIDER + BOX_W / 2) / cols;
   const cellZ = BOX_D / 3;
+  // narrower desktop windows: slide the set further right so it never sits under the headline
+  const aspect = useThree((st) => st.size.width / Math.max(1, st.size.height));
+  // wide screens: the centred text column reaches further right, so the set moves right too
+  const x = 3.2 + Math.max(0, 1.62 - aspect) * 2.4 + Math.max(0, aspect - 1.62) * 4.4;
   return (
-    <group position={mobile ? [0, 0, 0] : [3.2, 0, -0.5]} scale={mobile ? 0.7 : 0.92}>
+    <group position={mobile ? [0, 0, 0] : [x, 0, -0.5]} scale={mobile ? 0.7 : aspect < 1.45 ? 0.76 : 0.92}>
       <group ref={box} position={[0, 0, -0.6]}>
         <group scale={0.82}>
           <SushiBox width={BOX_W} depth={BOX_D} openRef={lid} divider={DIVIDER}>

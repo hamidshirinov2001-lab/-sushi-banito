@@ -12,7 +12,7 @@ const HeroScene = dynamic(() => import('@/components/three/HeroScene'), { ssr: f
 /** Shown when WebGL is unavailable: a still, lit composition of the box (no broken canvas). */
 function FallbackHero() {
   return (
-    <svg viewBox="0 0 600 400" className="absolute left-1/2 top-[42%] w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 md:left-[62%]" aria-hidden>
+    <svg viewBox="0 0 600 400" className="absolute left-1/2 top-[28%] w-[min(92vw,760px)] -translate-x-1/2 -translate-y-1/2 md:left-[72%] md:top-[46%] md:w-[min(44vw,620px)]" aria-hidden>
       <defs>
         <radialGradient id="fg-glow" cx="50%" cy="60%" r="60%">
           <stop offset="0" stopColor="#ffd9a8" stopOpacity=".28" />
@@ -100,7 +100,7 @@ export function Hero() {
               <span className="h-px w-8 bg-kin" /> {t.hero.eyebrow}
             </p>
             {/* the headline is the LCP element: painted at once, only a short transform settles it (no opacity, no blur) */}
-            <h1 className="h-display text-[12.5vw] leading-[0.92] md:text-[4.2rem] lg:text-[4.8rem] xl:text-[5.4rem]">
+            <h1 className="h-display text-[12.5vw] leading-[0.92] md:text-[4rem] lg:text-[4.4rem] xl:text-[5.4rem]">
               <span className="hero-rise block whitespace-nowrap">Əsl dadın</span>
               <span className="hero-rise block whitespace-nowrap text-sushi" style={{ animationDelay: '0.08s' }}>öz dünyası.</span>
             </h1>
