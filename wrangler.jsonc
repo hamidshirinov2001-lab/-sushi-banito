@@ -4,6 +4,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sushi-banito",
   "compatibility_date": "2026-12-01",
+  // public address: https://sushi-banito.hamidshirinov-2001.workers.dev (preview links per build stay off)
+  "workers_dev": true,
+  "preview_urls": false,
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page",
