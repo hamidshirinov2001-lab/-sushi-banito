@@ -18,6 +18,20 @@ import { PromoInput } from '@/components/ui/PromoInput';
 import { Row } from '@/components/ui/CartDrawer';
 import type { CheckoutForm, PaymentMethod } from '@/lib/types';
 
+/** A version 4 UUID for the order's idempotency key. The database only accepts a real UUID, so browsers without
+ * crypto.randomUUID (older iPhones) get one built from crypto.getRandomValues instead of an ad-hoc string. */
+function newOrderRef(): string {
+  const c: Crypto | undefined = typeof crypto !== 'undefined' ? crypto : undefined;
+  if (c && typeof c.randomUUID === 'function') return c.randomUUID();
+  const b = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(b);
+  else for (let i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 const FORM_KEY = 'banito-checkout-form';
 
 const PENDING_KEY = 'banito-pending-order';
@@ -101,7 +115,7 @@ export function Checkout() {
       const p = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
       if (p && p.sig === sig && Date.now() - p.at < 30 * 60_000) ref = p.ref;
     } catch {}
-    if (!ref) ref = clientRef.current && lastSig.current === sig ? clientRef.current : typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}-0000-4000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, '0')}`;
+    if (!ref) ref = clientRef.current && lastSig.current === sig ? clientRef.current : newOrderRef();
     clientRef.current = ref;
     lastSig.current = sig;
     try {
