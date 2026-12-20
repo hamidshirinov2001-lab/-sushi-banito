@@ -1,0 +1,12 @@
+{
+  // Cloudflare Workers static site: `npm run build` writes the static export to ./out, `npx wrangler deploy` uploads it.
+  // No Worker script: every request is served from the static files, with public/_headers applied.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sushi-banito",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page",
+    "html_handling": "force-trailing-slash"
+  }
+}
