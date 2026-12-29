@@ -52,7 +52,7 @@ export function Header() {
             <Link
               key={l.href}
               href={l.href}
-              className={cx('text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi')}
+              className={cx('whitespace-nowrap text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi')}
             >
               {l.label}
             </Link>
@@ -70,7 +70,7 @@ export function Header() {
           <Link href="/favorites" className="hidden h-11 w-11 place-items-center rounded-full border border-ivory/10 text-ivory-200 transition hover:border-ivory/40 md:grid" aria-label={t.nav.favorites}>
             ♡
           </Link>
-          <a href="tel:+994519759038" className="hidden rounded-full border border-ivory/10 px-4 py-2.5 text-sm text-ivory-200 transition hover:border-ivory/40 lg:block">
+          <a href="tel:+994519759038" className="hidden rounded-full border border-ivory/10 px-4 py-2.5 whitespace-nowrap text-sm text-ivory-200 transition hover:border-ivory/40 xl:block">
             +994 51 975 90 38
           </a>
           <button onClick={() => setCartOpen(true)} className="btn-primary !px-5 !py-2.5">
