@@ -78,7 +78,7 @@ function Sheet({ product }: { product: Product }) {
         animate={{ y: 0 }}
         exit={{ y: 48 }}
         transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-        className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[1.75rem] bg-ink-800 text-ivory outline-none md:rounded-[1.75rem]"
+        className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[1.75rem] surface bg-ink-800 text-ivory outline-none md:rounded-[1.75rem]"
       >
         <button type="button" onClick={close} className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full bg-ink-700 text-ivory" aria-label={t.common.close}>✕</button>
         <div className="overflow-y-auto md:grid md:grid-cols-2 md:items-center">

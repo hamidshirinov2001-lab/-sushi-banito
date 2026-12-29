@@ -37,7 +37,13 @@ export function Products({ sb }: { sb: SB }) {
     if (!Number.isInteger(edit.pieces) || edit.pieces < 0) return setErr('Parça sayı 0 və ya müsbət tam ədəd olmalıdır');
     const p = { ...edit, id: edit.id || slugify(edit.name) };
     setBusy(true);
-    const { error } = await sb.from('products').upsert(productToRow(p));
+    // The management program's "Saytla sinxronlaşdır" hides products marked 'site' (the first sample menu). One that is added
+    // or shown here on purpose is marked 'admin', so a later synchronisation leaves it on the menu.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const before = (q.data ?? []).find((r: any) => r.id === p.id);
+    const row: Record<string, unknown> = productToRow(p);
+    if (!before || (before.source === 'site' && p.active)) row.source = 'admin';
+    const { error } = await sb.from('products').upsert(row);
     setBusy(false);
     if (error) return setErr(error.message);
     setEdit(null);

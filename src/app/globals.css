@@ -92,7 +92,7 @@ body::before {
 }
 
 @media print {
-  body::before, header, footer, nav, [role='dialog'] { display: none !important; }
+  html::before, html::after, body::before, header, footer, nav, [role='dialog'] { display: none !important; }
   body { background: #fff !important; }
   main { padding: 0 !important; }
 }
@@ -155,8 +155,8 @@ html { scroll-behavior: smooth; }
 /* scrolling inside drawers and sheets must not scroll the page behind them */
 [role='dialog'], .overscroll-contain { overscroll-behavior: contain; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-.cv-plate { content-visibility: auto; contain-intrinsic-size: auto 211px; }
-@media (min-width: 768px) { .cv-plate { contain-intrinsic-size: auto 260px; } }
+.cv-plate { content-visibility: auto; contain-intrinsic-size: auto 232px; }
+@media (min-width: 768px) { .cv-plate { contain-intrinsic-size: auto 300px; } }
 [data-theme='light'] .input::placeholder { color: rgb(var(--c-ivory-400)); }
 [data-theme='light'] .shimmer { background-image: linear-gradient(100deg, rgba(0,0,0,.03) 20%, rgba(0,0,0,.08) 40%, rgba(0,0,0,.03) 60%); }
 .menu-fade { animation: fade-up 0.28s ease-out both; }
@@ -176,8 +176,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* ---------- 6.0 design system additions ---------- */
 /* washi paper: the one light chapter of the homepage, for rhythm against the dark cinematic frames */
 .washi {
-  background-color: #f1ece6;
-  background-image: radial-gradient(ellipse 80% 60% at 15% 0%, rgba(255, 255, 255, 0.7), transparent 60%),
+  background-color: #f1ebe1;
+  background-blend-mode: soft-light, normal, normal;
+  background-image: url(/textures/washi.webp), radial-gradient(ellipse 80% 60% at 15% 0%, rgba(255, 255, 255, 0.7), transparent 60%),
     radial-gradient(ellipse 70% 60% at 100% 100%, rgba(201, 163, 91, 0.18), transparent 65%);
 }
 .washi .rv-in, .washi { color: #141516; }
@@ -192,3 +193,76 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 @keyframes page-in { from { transform: translateY(8px); } to { transform: none; } }
 .page-in { animation: page-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }
+
+/* ---------- site background ----------
+ * One system for every customer page (html[data-site]; the admin panel has no such attribute and looks as before).
+ * Two fixed layers behind the page: ambient light with a stone or paper grain, and a faint geometric pattern that fades
+ * out towards the content. Both are drawn once and never animated. The two grain tiles are ~10 KB together; they are mid-grey and
+ * blended with soft-light, so they shift the colour below them and nothing depends on them when they are late or missing. */
+[data-site][data-theme='dark'], [data-site] [data-theme='dark'] {
+  --c-ink: 23 23 25; --c-ink-900: 15 15 17; --c-ink-800: 31 31 34; --c-ink-700: 41 40 44; --c-ink-600: 54 53 58;
+  --tile: url(/textures/stone.webp);
+  --edge: rgb(255 255 255 / 0.05); --lift: 0 20px 44px -28px rgb(0 0 0 / 0.85);
+  --ambient: radial-gradient(ellipse 75% 55% at 100% 0%, rgb(144 0 0 / 0.3), transparent 70%), radial-gradient(ellipse 70% 60% at 0% 100%, rgb(110 8 8 / 0.26), transparent 70%), radial-gradient(ellipse 60% 40% at 25% 0%, rgb(255 226 196 / 0.06), transparent 70%);
+  --waves: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%23e2c08f' stroke-width='1.2'><path d='M30.6 19.0A35 35 0 0 0 -1.8 1.0M21.0 22.4A25 25 0 0 0 -1.7 11.1M12.6 27.8A15 15 0 0 0 -1.8 21.1M73.8 1.0A35 35 0 0 0 41.4 19.0M73.7 11.1A25 25 0 0 0 51.0 22.4M73.8 21.1A15 15 0 0 0 59.4 27.8M7.9 37.9A35 35 0 0 0 -1.8 37.0M73.8 37.0A35 35 0 0 0 64.1 37.9M66.6 1.0A35 35 0 0 0 65.0 -1.6M7.0 -1.6A35 35 0 0 0 5.4 1.0M57.0 4.4A25 25 0 0 0 51.0 -2.0M21.0 -2.0A25 25 0 0 0 15.0 4.4M48.6 9.8A15 15 0 0 0 23.4 9.8M66.6 37.0A35 35 0 0 0 5.4 37.0M55.2 37.9A25 25 0 0 0 16.8 37.9'/></svg>"); --pattern-opacity: 0.075;
+}
+[data-site][data-theme='light'] {
+  --c-ink: 246 240 230; --c-ink-900: 236 228 215; --c-ink-800: 255 252 246; --c-ink-700: 249 244 235; --c-ink-600: 231 222 208;
+  --plate: #f0e9de;
+  --tile: url(/textures/washi.webp);
+  --edge: rgb(255 255 255 / 0.9); --lift: 0 14px 30px -22px rgb(74 40 20 / 0.45);
+  --ambient: radial-gradient(ellipse 75% 50% at 100% 0%, rgb(144 0 0 / 0.07), transparent 70%), radial-gradient(ellipse 70% 55% at 0% 100%, rgb(150 104 52 / 0.12), transparent 70%), radial-gradient(ellipse 70% 40% at 30% 0%, rgb(255 255 255 / 0.55), transparent 70%);
+  --waves: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='72' height='36' fill='none' stroke='%23900000' stroke-width='1.2'><path d='M30.6 19.0A35 35 0 0 0 -1.8 1.0M21.0 22.4A25 25 0 0 0 -1.7 11.1M12.6 27.8A15 15 0 0 0 -1.8 21.1M73.8 1.0A35 35 0 0 0 41.4 19.0M73.7 11.1A25 25 0 0 0 51.0 22.4M73.8 21.1A15 15 0 0 0 59.4 27.8M7.9 37.9A35 35 0 0 0 -1.8 37.0M73.8 37.0A35 35 0 0 0 64.1 37.9M66.6 1.0A35 35 0 0 0 65.0 -1.6M7.0 -1.6A35 35 0 0 0 5.4 1.0M57.0 4.4A25 25 0 0 0 51.0 -2.0M21.0 -2.0A25 25 0 0 0 15.0 4.4M48.6 9.8A15 15 0 0 0 23.4 9.8M66.6 37.0A35 35 0 0 0 5.4 37.0M55.2 37.9A25 25 0 0 0 16.8 37.9'/></svg>"); --pattern-opacity: 0.07;
+}
+html[data-site] { background: rgb(var(--c-ink)); }
+html[data-site] body { background: none; }
+html[data-site] body::before { display: none; }
+html[data-site]::before, html[data-site]::after { content: ''; position: fixed; inset: 0 0 auto; height: 100vh; height: 100lvh; pointer-events: none; }
+html[data-site]::before {
+  z-index: -2;
+  background-color: rgb(var(--c-ink));
+  background-image: var(--tile), var(--ambient);
+  background-size: 256px, auto, auto, auto;
+  background-blend-mode: soft-light, normal, normal, normal;
+}
+/* seigaiha (waves), only in two opposite corners */
+html[data-site]::after {
+  z-index: -1;
+  opacity: var(--pattern-opacity);
+  background: var(--waves);
+  -webkit-mask-image: radial-gradient(ellipse 60% 46% at 100% 0%, #000, transparent), radial-gradient(ellipse 60% 46% at 0% 100%, #000, transparent);
+  mask-image: radial-gradient(ellipse 60% 46% at 100% 0%, #000, transparent), radial-gradient(ellipse 60% 46% at 0% 100%, #000, transparent);
+}
+
+/* surfaces that lie on the background: the same grain, a lit upper edge and a soft shadow */
+[data-site] .surface { background-image: var(--tile); background-size: 256px; background-blend-mode: soft-light; }
+/* a bar that spans the screen edge to edge although its column is narrower */
+[data-site] .surface-bar { background-color: rgb(var(--c-ink)); box-shadow: 0 0 0 100vmax rgb(var(--c-ink)); clip-path: inset(0 -100vmax); }
+[data-site] .card {
+  border-color: rgb(var(--c-ivory) / 0.09);
+  background-color: rgb(var(--c-ink-800));
+  background-image: var(--tile), linear-gradient(rgb(var(--c-ink-700)), rgb(var(--c-ink-800)));
+  background-size: 256px, auto;
+  background-blend-mode: soft-light, normal;
+  box-shadow: inset 0 1px 0 var(--edge), var(--lift);
+}
+[data-site] .dish { padding: 8px; border-radius: 1.25rem; border: 1px solid rgb(var(--c-ivory) / 0.08); background: rgb(var(--c-ink-800)); box-shadow: inset 0 1px 0 var(--edge), var(--lift); }
+@media (min-width: 400px) { [data-site] .dish { padding: 10px; } }
+@media (min-width: 768px) { [data-site] .dish { padding: 18px; } }
+
+/* chapters of the homepage and the footer */
+.sec-stone, .sec-lacquer, .sec-burgundy, .sec-ember, .site-footer { background-size: 256px, auto, auto; background-blend-mode: soft-light, normal, normal; }
+.sec-stone { background-color: #121113; background-image: url(/textures/stone.webp), linear-gradient(rgb(var(--c-ink)), transparent 22%, transparent 78%, rgb(var(--c-ink))), radial-gradient(ellipse 60% 70% at 72% 42%, #34181a, transparent); }
+.sec-lacquer { background-color: #171214; background-image: url(/textures/stone.webp), radial-gradient(ellipse at 50% 36%, #43211d, transparent 66%); }
+.sec-burgundy { background-color: #860000; background-image: url(/textures/washi.webp), radial-gradient(ellipse 80% 90% at 12% 0%, #960404, transparent 70%), radial-gradient(ellipse 80% 90% at 100% 100%, #5c0000, transparent 72%); }
+.sec-ember { background-color: #100d0e; background-image: url(/textures/stone.webp), linear-gradient(rgb(var(--c-ink)), transparent 30%, transparent 72%, rgb(var(--c-ink))), radial-gradient(ellipse 62% 62% at 50% 72%, rgb(144 0 0 / 0.5), transparent 70%); }
+.site-footer { background-color: #3d0304; background-image: url(/textures/stone.webp), radial-gradient(ellipse 70% 90% at 100% 0%, #5e0709, transparent 70%), linear-gradient(#470405, #2a0203); border-top: 1px solid rgb(201 163 91 / 0.45); box-shadow: inset 0 5px 0 #900000; }
+/* asanoha (hemp leaf) on the two burgundy surfaces */
+.sec-burgundy::before, .site-footer::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.09;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='104' fill='none' stroke='%23f1d9ae' stroke-width='1'><path d='M0 0l30 17.3L60 0M0 0v34.7l30-17.4v34.7M60 0v34.7L30 17.3M0 34.7L30 52l30-17.3M0 34.7L30 52 0 69.3M60 34.7L30 52l30 17.3M30 52v34.7M0 69.3l30 17.4 30-17.4M0 69.3V104l30-17.3L60 104V69.3M30 86.7V104M30 0v17.3M0 34.7v34.6M60 34.7v34.6'/></svg>");
+  -webkit-mask-image: linear-gradient(105deg, transparent 45%, #000); mask-image: linear-gradient(105deg, transparent 45%, #000);
+}
+.sec-burgundy, .site-footer { isolation: isolate; }
+/* the paper chapter meets the dark ones with a fine gold line and its own shadow, not a hard cut */
+.washi { position: relative; box-shadow: 0 -1px 0 rgb(201 163 91 / 0.55), 0 1px 0 rgb(201 163 91 / 0.55), 0 -26px 50px -30px #000, 0 26px 50px -30px #000; }

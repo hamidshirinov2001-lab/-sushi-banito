@@ -85,7 +85,7 @@ export function Showcase() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-[radial-gradient(ellipse_at_70%_40%,#2a1512_0%,#0e0c0b_62%)] py-20 md:py-28">
+    <section className="relative overflow-hidden sec-stone py-20 md:py-28">
       <div className="container-x">
         <Chapter n={4} label="Sushi təcrübəsi" title={<>Hər rolu<br className="hidden md:block" /> yaxından gör</>}>
           <p className="max-w-sm text-ivory-400">Kəsiyə bax, çevir, yaxınlaşdır. Qiymət və ədəd menyudan canlı gəlir.</p>

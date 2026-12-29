@@ -52,5 +52,7 @@ export function useThemeSync(path: string | null) {
   const theme = useTheme();
   useIsoLayoutEffect(() => {
     if (theme) document.documentElement.setAttribute('data-theme', isThemed(path) ? theme : 'dark');
+    // the restaurant background (globals.css, "site background") belongs to the customer pages; the admin panel keeps its own look
+    document.documentElement.toggleAttribute('data-site', !path?.startsWith('/admin'));
   }, [theme, path]);
 }

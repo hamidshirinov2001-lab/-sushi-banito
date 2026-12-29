@@ -103,7 +103,7 @@ export function SignatureSets() {
         <Link href="/menu?cat=sets" className="btn-ghost min-h-[48px] self-start md:self-auto">Bütün setlər →</Link>
       </Chapter>
       <div className="grid gap-6 lg:grid-cols-12">
-        <article className="rv group relative overflow-hidden rounded-[2rem] border border-kin/15 bg-[radial-gradient(ellipse_at_50%_38%,#3a2418_0%,#141110_62%)] lg:col-span-7">
+        <article className="rv group relative overflow-hidden rounded-[2rem] border border-kin/15 sec-lacquer lg:col-span-7">
           <button onClick={() => openQuickView(feature.id)} className="block w-full" aria-label={`${feature.name} — ətraflı`}>
             <div className="relative mx-auto aspect-[4/3] w-full max-w-[640px] p-6 transition duration-700 ease-out group-hover:scale-[1.03] md:p-10">
               <ProductImage product={feature} priority className="h-full w-full object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,.55)]" />
@@ -121,7 +121,7 @@ export function SignatureSets() {
             </div>
           </div>
         </article>
-        <ul className="flex flex-col divide-y divide-ivory/5 rounded-[2rem] border border-ivory/5 bg-ink-800/60 lg:col-span-5">
+        <ul className="flex flex-col divide-y divide-ivory/5 card rounded-[2rem] lg:col-span-5">
           {rest.map((p, i) => (
             <li key={p.id} className="rv flex items-center gap-4 p-4 md:p-5" style={{ transitionDelay: `${i * 60}ms` }}>
               <button onClick={() => openQuickView(p.id)} className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-ink-700 md:h-24 md:w-24" aria-label={`${p.name} — ətraflı`}>
@@ -163,7 +163,7 @@ export function MenuExplore() {
               router.push(q.trim() ? `/menu?q=${encodeURIComponent(q.trim())}` : '/menu');
             }}
           >
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Məhsul axtar…" aria-label="Menyuda axtar" className="min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-ink/40 focus:outline-none" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Məhsul axtar…" aria-label="Menyuda axtar" className="min-w-0 flex-1 bg-transparent text-[16px] text-ink placeholder:text-ink/65 focus:outline-none" />
             <button className="min-h-[44px] rounded-full bg-ink px-5 text-sm font-semibold text-ivory">Axtar</button>
           </form>
         </Chapter>
@@ -181,7 +181,7 @@ export function MenuExplore() {
                     </span>
                   )}
                   <span className="min-w-0 flex-1 font-display text-2xl font-extrabold tracking-tight transition group-hover:translate-x-1 md:text-5xl">{c.name}</span>
-                  <span className="hidden text-sm text-ink/50 sm:block">{items.length} məhsul</span>
+                  <span className="hidden text-sm text-ink/70 sm:block">{items.length} məhsul</span>
                   <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-ink/20 transition group-hover:border-shu group-hover:bg-shu group-hover:text-ivory">→</span>
                 </Link>
               </li>
@@ -219,7 +219,7 @@ export function Offers() {
   const others = promotions.filter((p) => p !== main);
   if (!main) return null;
   return (
-    <section className="relative mt-24 overflow-hidden bg-shu md:mt-36">
+    <section className="sec-burgundy relative mt-24 overflow-hidden md:mt-36">
       <span aria-hidden className="pointer-events-none absolute -bottom-16 right-[-2rem] font-jp text-[16rem] leading-none text-white/[0.07] md:text-[26rem]">{main.jp}</span>
       <div className="container-x relative grid gap-10 py-16 md:grid-cols-[1.3fr_1fr] md:items-center md:py-24">
         <div className="rv">
@@ -278,7 +278,7 @@ export function Delivery() {
     <section id="delivery" className="container-x scroll-mt-24 pt-24 md:pt-36">
       <Chapter n={7} label="Çatdırılma" title="Bakının hər yerinə" />
       <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
-        <div className="rv rounded-[2rem] border border-kin/15 bg-[radial-gradient(ellipse_at_20%_0%,rgba(201,163,91,.12),transparent_60%),#17191b] p-6 md:p-10">
+        <div className="rv rounded-[2rem] border border-kin/15 card p-6 md:p-10">
           <label className="label" htmlFor="zone-check">Ərazinizi seçin, haqqı dərhal görün</label>
           <select id="zone-check" className="input min-h-[52px]" value={zoneId} onChange={(e) => setZone(e.target.value)}>
             <option value="">Ərazi seçin</option>
@@ -316,7 +316,7 @@ export function Delivery() {
         </div>
         <div id="branches" className="grid scroll-mt-24 gap-4">
           {branches.map((b) => (
-            <div key={b.id} className={cx('rv rounded-[2rem] border bg-ink-800/70 p-6 md:p-8', branchId === b.id ? 'border-sushi/50' : 'border-ivory/5')}>
+            <div key={b.id} className={cx('rv card rounded-[2rem] p-6 md:p-8', branchId === b.id ? 'border-sushi/50' : 'border-ivory/5')}>
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] uppercase tracking-[0.3em] text-kin">Filial</p>
@@ -344,7 +344,7 @@ export function Delivery() {
 /* 八 — Final call to action: a closing title card. */
 export function Finale() {
   return (
-    <section className="relative mt-24 overflow-hidden border-t border-kin/10 bg-[radial-gradient(ellipse_70%_80%_at_50%_100%,rgba(144,0,0,.45),transparent_70%),#0b0909] md:mt-36">
+    <section className="relative mt-24 overflow-hidden sec-ember md:mt-36">
       <div className="container-x py-24 text-center md:py-36">
         <p className="rv flex items-center justify-center gap-3 text-[11px] font-semibold uppercase tracking-[0.32em] text-kin">
           <span className="font-jp text-base tracking-normal">八</span> いただきます

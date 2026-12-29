@@ -130,7 +130,7 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
         </button>
       </div>
 
-      <div className="sticky top-[67px] z-30 -mx-4 mt-1 border-b border-ivory/10 bg-ink px-4 md:-mx-8 md:mt-3 md:px-8">
+      <div className="sticky top-[67px] z-30 -mx-4 mt-1 surface-bar border-b border-ivory/10 bg-ink px-4 md:-mx-8 md:mt-3 md:px-8">
         <CategoryTabs tabs={tabs} value={cat} onChange={pick} label="Menyu bölmələri" />
       </div>
 
@@ -175,7 +175,7 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
         groups.map(([c, items], g) => (
           <section key={c || `${cat}-${sort}`} aria-label={c ? categoryById[c].name : undefined} className={cx(!grouped && 'menu-fade')}>
             {c && <h2 className={cx('font-display text-lg font-extrabold md:text-2xl', g ? 'mt-9' : 'mt-2')}>{categoryById[c].name}</h2>}
-            <div className="mt-3 grid grid-cols-2 gap-x-3.5 gap-y-4 sm:grid-cols-3 md:gap-x-8 md:gap-y-9 lg:grid-cols-4 xl:grid-cols-5">
+            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-5 lg:grid-cols-4 xl:grid-cols-5">
               {items.map((p) => {
                 const i = shown++;
                 return (
