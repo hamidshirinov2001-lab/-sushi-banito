@@ -13,6 +13,7 @@ import { flattenForOrder } from '@/lib/pricing';
 import { buildOrderMessage, whatsappUrl, PAYMENT_LABEL } from '@/lib/whatsapp';
 import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { siteConfig } from '@/data/site';
+import { branchStatus, closedNote, hoursLabel, useNow } from '@/lib/hours';
 import { EmptyBox } from '@/components/ui/bits';
 import { PromoInput } from '@/components/ui/PromoInput';
 import { Row } from '@/components/ui/CartDrawer';
@@ -42,6 +43,8 @@ export function Checkout() {
   const { views, totals, zone, lines, promo } = useCartView();
   const zones = useCatalog((s) => s.zones);
   const branches = useCatalog((s) => s.branches);
+  const catalogLoaded = useCatalog((s) => s.loaded);
+  const now = useNow();
   const { zoneId, setZone, branchId, setBranch, clear } = useCart();
   const setLastOrder = useUI((s) => s.setLastOrder);
   const addOrder = useUI((s) => s.addOrder);
@@ -67,11 +70,13 @@ export function Checkout() {
     } catch {}
   }, []);
   useEffect(() => {
-    if (!branchId) {
+    // Suggest a branch only when nothing is stored. The first render after a refresh still shows the static page's empty
+    // value, so the store itself is asked; otherwise the customer's own choice would be overwritten.
+    if (catalogLoaded && !useCart.getState().branchId) {
       const first = branches.find((b) => b.available);
       if (first) setBranch(first.id);
     }
-  }, [branchId, branches, setBranch]);
+  }, [branchId, branches, catalogLoaded, setBranch]);
 
   // real-time validation: a field is checked when the visitor leaves it, and re-checked while they fix it
   const check = (k: 'name' | 'phone' | 'address', v: string) =>
@@ -87,6 +92,16 @@ export function Checkout() {
   };
 
   const branch = branches.find((b) => b.id === branchId) ?? null;
+  // the stored choice is never swapped for another branch: the customer is told and picks again
+  const branchProblem = (at: Date | null): string | undefined => {
+    if (!branchId || !catalogLoaded) return undefined;
+    if (!branch) return 'Seçdiyiniz filial artıq mövcud deyil — başqa filial seçin.';
+    const name = branch.name.replace('Sushi Banito – ', '');
+    const s = branchStatus(branch, at);
+    if (s === 'off') return `${name} filialı hazırda sifariş qəbul etmir — digər filialı seçin.`;
+    if (s === 'closed') return `${name} filialı: ${closedNote(branch)}. Açılandan sonra sifariş verin və ya digər filialı seçin.`;
+    return undefined;
+  };
   const belowMin = siteConfig.minOrder > 0 && totals.subtotal < siteConfig.minOrder;
 
   const submit = async (e: React.FormEvent) => {
@@ -99,8 +114,10 @@ export function Checkout() {
     if (form.address.trim().length < 4) er.address = t.checkout.required;
     if (!zoneId) er.zoneId = t.checkout.required;
     if (!branchId) er.branchId = t.checkout.required;
+    const closed = branchProblem(new Date());
     setErrors(er);
-    if (Object.keys(er).length || !phone) {
+    if (closed) setError(closed);
+    if (closed || Object.keys(er).length || !phone) {
       const first = (['name', 'phone', 'address', 'zoneId'] as const).find((k) => er[k]);
       if (first) document.getElementById(first === 'zoneId' ? 'zone' : first)?.focus();
       return;
@@ -162,6 +179,8 @@ export function Checkout() {
         const msg: Record<string, string> = {
           invalid_zone: 'Seçdiyiniz çatdırılma zonası aktiv deyil — başqa zona seçin.',
           invalid_branch: 'Seçdiyiniz filial hazırda sifariş qəbul etmir — digər filialı seçin.',
+          branch_closed: 'Seçdiyiniz filial hazırda bağlıdır — iş saatlarında sifariş verin və ya digər filialı seçin.',
+          promo_not_eligible: 'Bu promo kod yalnız ilk sifariş üçündür, bu nömrə ilə əvvəllər sifariş verilib. Kod götürüldü — yeni məbləğə baxıb sifarişi yenidən təsdiqləyin.',
           invalid_phone: 'Telefon nömrəsini yoxlayın.',
           invalid_name: 'Adınızı yazın.',
           invalid_address: 'Ünvanı yazın.',
@@ -173,6 +192,7 @@ export function Checkout() {
           setError(`Bağlantı xətası — internetinizi yoxlayıb yenidən basın (sifariş təkrarlanmayacaq) və ya zəng edin: ${siteConfig.phoneDisplay}`);
           return;
         }
+        if (code === 'promo_not_eligible') useCart.getState().setPromo(null);
         setError(msg[code] ?? `Sifariş qeydə alınmadı. Yenidən cəhd edin və ya bizə zəng edin: ${siteConfig.phoneDisplay}`);
         console.warn('[order]', code);
         return;
@@ -219,7 +239,7 @@ export function Checkout() {
       </div>
     );
 
-  const Err = ({ k }: { k: keyof CheckoutForm }) => (errors[k] ? <p id={`err-${k}`} role="alert" className="mt-1 text-xs text-shu-400">{errors[k]}</p> : null);
+  const Err = ({ k }: { k: keyof CheckoutForm }) => (errors[k] ? <p id={`err-${k}`} role="alert" className="mt-1 text-xs text-red-300">{errors[k]}</p> : null);
   const aria = (k: keyof CheckoutForm) => ({ 'aria-invalid': Boolean(errors[k]) || undefined, 'aria-describedby': errors[k] ? `err-${k}` : undefined, 'aria-required': true });
 
   return (
@@ -280,14 +300,16 @@ export function Checkout() {
             <p className="label">{t.checkout.branch} *</p>
             <div className="grid gap-3 md:grid-cols-2">
               {branches.map((b) => (
-                <button type="button" key={b.id} disabled={!b.available} onClick={() => setBranch(b.id)} className={cx('rounded-2xl border p-4 text-left transition disabled:opacity-40', branchId === b.id ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
+                <button type="button" key={b.id} disabled={!b.available} onClick={() => { setBranch(b.id); setError(null); setErrors((er) => ({ ...er, branchId: undefined })); }} className={cx('rounded-2xl border p-4 text-left transition disabled:opacity-40', branchId === b.id ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
                   <p className="font-medium">{b.name.replace('Sushi Banito – ', '')}</p>
-                  <p className="mt-1 text-xs text-ivory-400">{b.hours}</p>
-                  {!b.available && <p className="mt-1 text-xs text-shu">Müvəqqəti bağlıdır</p>}
+                  <p className="mt-1 text-xs text-ivory-400">{hoursLabel(b)}</p>
+                  {!b.available && <p className="mt-1 text-xs text-red-300">Müvəqqəti bağlıdır</p>}
+                  {branchStatus(b, now) === 'closed' && <p className="mt-1 text-xs text-red-300">{closedNote(b)}</p>}
                 </button>
               ))}
             </div>
             <Err k="branchId" />
+            {branchProblem(now) && <p role="alert" className="mt-3 text-xs text-red-300">{branchProblem(now)}</p>}
           </section>
         </div>
 
@@ -313,7 +335,7 @@ export function Checkout() {
             <span>{t.common.total}</span>
             <span className="font-display text-4xl text-sushi">{money(totals.total)}</span>
           </div>
-          {belowMin && <p className="text-xs text-shu">Minimum sifariş: {money(siteConfig.minOrder)}</p>}
+          {belowMin && <p className="text-xs text-red-300">Minimum sifariş: {money(siteConfig.minOrder)}</p>}
           {error && <p role="alert" className="rounded-xl bg-shu/15 p-3 text-sm text-ivory">{error}</p>}
           {isSupabaseConfigured ? (
             <>

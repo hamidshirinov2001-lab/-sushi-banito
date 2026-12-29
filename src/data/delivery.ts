@@ -52,5 +52,5 @@ export const defaultBranches: Branch[] = [
 
 /** Example promo code – change or delete in admin → Promo kodlar */
 export const defaultPromos: PromoCode[] = [
-  { code: 'BANITO10', type: 'percent', value: 10, minOrder: 20, active: true, expiresAt: null },
+  { code: 'BANITO10', type: 'percent', value: 10, minOrder: 20, active: true, expiresAt: null, firstOrderOnly: true },
 ];

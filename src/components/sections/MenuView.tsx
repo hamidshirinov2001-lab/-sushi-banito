@@ -54,6 +54,9 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
     if (!favoritesOnly) router.replace(c === 'all' ? '/menu' : `/menu?cat=${c}`, { scroll: false });
   };
 
+  // no product carries the bestseller flag here: say so and offer the way out, instead of a generic "nothing found"
+  const noBest = onlyBest && !favoritesOnly && !q.trim();
+
   const recentItems = recent.map((id) => byId[id]).filter(Boolean).slice(0, 6);
 
   return (
@@ -97,7 +100,13 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
       </div>
 
       {mounted && list.length === 0 ? (
+        noBest ? (
+          <EmptyBox title="Bestseller hələ seçilməyib" sub={cat === 'all' ? 'Bütün menyuya baxıb seçim edə bilərsiniz.' : 'Bu kateqoriyada bestseller yoxdur. Kateqoriyanın bütün məhsullarına baxın.'}>
+            <button className="btn-ghost mt-6 min-h-[44px]" onClick={() => setOnlyBest(false)}>{cat === 'all' ? 'Bütün menyunu göstər' : 'Hamısını göstər'}</button>
+          </EmptyBox>
+        ) : (
         <EmptyBox title={favoritesOnly ? 'Hələ seçilmiş məhsul yoxdur' : 'Heç nə tapılmadı'} sub={favoritesOnly ? 'Məhsul kartındakı ♡ düyməsinə basın.' : 'Axtarışı və ya filtri dəyişin.'} />
+        )
       ) : (
         // plain grid: animating the layout of ~70 cards on every filter tap blocked phones for ~0.2 s
         <div key={`${cat}-${onlyBest}-${sort}`} className="menu-fade grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">

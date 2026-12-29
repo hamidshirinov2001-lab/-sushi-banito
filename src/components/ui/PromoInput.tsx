@@ -22,11 +22,11 @@ export function PromoInput() {
     setState('busy');
     let found: PromoCode | null = null;
     if (isSupabaseConfigured) {
-      const { data } = await rpc<{ valid: boolean; type: 'percent' | 'fixed'; value: number; min_order: number }>('check_promo', {
+      const { data } = await rpc<{ valid: boolean; type: 'percent' | 'fixed'; value: number; min_order: number; first_order_only?: boolean }>('check_promo', {
         p_code: c,
         p_subtotal: totals.subtotal,
       });
-      if (data && data.valid) found = { code: c, type: data.type, value: Number(data.value), minOrder: Number(data.min_order), active: true, expiresAt: null };
+      if (data && data.valid) found = { code: c, type: data.type, value: Number(data.value), minOrder: Number(data.min_order), active: true, expiresAt: null, firstOrderOnly: Boolean(data.first_order_only) };
     } else {
       found = defaultPromos.find((p) => p.code === c && p.active) ?? null;
     }
@@ -60,9 +60,10 @@ export function PromoInput() {
         <p className="mt-1.5 text-xs text-emerald-400">
           {t.cart.promoOk}: {promo.code} ({promo.type === 'percent' ? `${promo.value}%` : `${promo.value} AZN`})
           <button className="ml-2 underline" onClick={() => { setPromo(null); setCode(''); setState('idle'); }}>{t.common.remove}</button>
+          {promo.firstOrderOnly && <span className="mt-1 block text-ivory-400">Yalnız ilk sifariş üçün — sifariş göndəriləndə yoxlanılır.</span>}
         </p>
       )}
-      {state === 'bad' && <p className="mt-1.5 text-xs text-shu">{t.cart.promoBad}</p>}
+      {state === 'bad' && <p className="mt-1.5 text-xs text-red-300">{t.cart.promoBad}</p>}
     </div>
   );
 }

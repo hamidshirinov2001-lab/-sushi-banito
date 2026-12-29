@@ -9,6 +9,7 @@ import { categories } from '@/data/categories';
 import { promotions } from '@/data/site';
 import { unitPrice } from '@/lib/pricing';
 import { money, cx } from '@/lib/format';
+import { branchStatus, closedNote, hoursLabel, useNow } from '@/lib/hours';
 import type { Product } from '@/lib/types';
 import { ProductCard } from '@/components/ui/ProductCard';
 import { ProductImage } from '@/components/ui/ProductImage';
@@ -262,6 +263,7 @@ export function Offers() {
 export function Delivery() {
   const zones = useCatalog((s) => s.zones);
   const branches = useCatalog((s) => s.branches);
+  const now = useNow();
   const zoneId = useCart((s) => s.zoneId);
   const setZone = useCart((s) => s.setZone);
   const branchId = useCart((s) => s.branchId);
@@ -320,10 +322,10 @@ export function Delivery() {
                   <p className="text-[11px] uppercase tracking-[0.3em] text-kin">Filial</p>
                   <h3 className="mt-1 font-display text-2xl font-bold">{b.name.replace('Sushi Banito – ', '')}</h3>
                 </div>
-                <span className={cx('rounded-full px-3 py-1 text-xs', b.available ? 'bg-emerald-500/15 text-emerald-300' : 'bg-shu/20 text-shu')}>{b.available ? '● Açıqdır' : 'Müvəqqəti bağlı'}</span>
+                <span className={cx('rounded-full px-3 py-1 text-xs', branchStatus(b, now) === 'open' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-shu/20 text-red-300')}>{{ open: '● Açıqdır', closed: closedNote(b), off: 'Müvəqqəti bağlı' }[branchStatus(b, now)]}</span>
               </div>
               <p className="mt-4 text-sm text-ivory-400">{b.address}</p>
-              <p className="mt-1 text-sm text-ivory-400">{b.hours} · {b.coverage}</p>
+              <p className="mt-1 text-sm text-ivory-400">{hoursLabel(b)} · {b.coverage}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <button disabled={!b.available} onClick={() => setBranch(b.id)} className={cx('min-h-[44px]', branchId === b.id ? 'btn-primary' : 'btn-ghost')}>
                   {branchId === b.id ? '✓ Seçildi' : 'Bu filialı seç'}

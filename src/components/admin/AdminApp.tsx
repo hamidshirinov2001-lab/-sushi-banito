@@ -91,7 +91,7 @@ function Login({ onError }: { onError?: string | null }) {
         <h1 className="font-display text-3xl">Admin giriş</h1>
         <div><label className="label" htmlFor="em">E-poçt</label><input id="em" type="email" autoComplete="username" className="input" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
         <div><label className="label" htmlFor="pw">Şifrə</label><input id="pw" type="password" autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-        {err && <p role="alert" className="text-sm text-shu-400">{err}</p>}
+        {err && <p role="alert" className="text-sm text-red-300">{err}</p>}
         {info && <p role="status" className="text-sm text-leaf">{info}</p>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? '…' : 'Daxil ol'}</button>
         <button type="button" className="w-full text-center text-sm text-ivory-400 underline-offset-4 hover:underline" onClick={reset} disabled={busy}>Şifrəni unutmusunuz?</button>
@@ -122,7 +122,7 @@ function NewPassword({ onDone }: { onDone: () => void }) {
         <h1 className="font-display text-3xl">Yeni şifrə</h1>
         <div><label className="label" htmlFor="np1">Yeni şifrə</label><input id="np1" type="password" autoComplete="new-password" className="input" value={pw} onChange={(e) => setPw(e.target.value)} required /></div>
         <div><label className="label" htmlFor="np2">Təkrar</label><input id="np2" type="password" autoComplete="new-password" className="input" value={pw2} onChange={(e) => setPw2(e.target.value)} required /></div>
-        {err && <p role="alert" className="text-sm text-shu-400">{err}</p>}
+        {err && <p role="alert" className="text-sm text-red-300">{err}</p>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? '…' : 'Yadda saxla'}</button>
       </form>
     </div>

@@ -52,6 +52,9 @@ export const branchFromRow = (r: any): Branch => ({
   phone: r.phone ?? '',
   whatsapp: r.whatsapp ?? '',
   hours: r.hours ?? '',
+  // undefined (column not in the database yet) is left out when saving
+  openTime: r.open_time,
+  closeTime: r.close_time,
   coverage: r.coverage ?? '',
   zoneIds: r.zone_ids && r.zone_ids.length ? r.zone_ids : 'all',
   available: r.available,
@@ -64,6 +67,8 @@ export const branchToRow = (b: Branch) => ({
   phone: b.phone,
   whatsapp: b.whatsapp,
   hours: b.hours,
+  open_time: b.openTime === '' ? null : b.openTime,
+  close_time: b.closeTime === '' ? null : b.closeTime,
   coverage: b.coverage,
   zone_ids: b.zoneIds === 'all' ? [] : b.zoneIds,
   available: b.available,
@@ -77,6 +82,7 @@ export const promoFromRow = (r: any): PromoCode => ({
   minOrder: Number(r.min_order ?? 0),
   active: r.active,
   expiresAt: r.expires_at,
+  firstOrderOnly: r.first_order_only,
 });
 export const promoToRow = (p: PromoCode) => ({
   code: p.code.toUpperCase(),
@@ -85,4 +91,5 @@ export const promoToRow = (p: PromoCode) => ({
   min_order: p.minOrder,
   active: p.active,
   expires_at: p.expiresAt || null,
+  first_order_only: p.firstOrderOnly,
 });

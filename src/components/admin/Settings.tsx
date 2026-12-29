@@ -68,6 +68,7 @@ export function Branches({ sb }: { sb: SB }) {
   const [edit, setEdit] = useState<Record<string, Branch>>({});
   const list = (q.data ?? []).map(branchFromRow).map((b) => edit[b.id] ?? b);
   const save = async (b: Branch) => {
+    if (!b.openTime !== !b.closeTime) return alert('Açılış və bağlanış saatının hər ikisini yazın və ya hər ikisini boş saxlayın');
     const { error } = await sb.from('branches').upsert(branchToRow(b));
     if (error) return alert(error.message);
     setEdit((e) => { const n = { ...e }; delete n[b.id]; return n; });
@@ -83,6 +84,12 @@ export function Branches({ sb }: { sb: SB }) {
             {fields.map(([k, l]) => (
               <div key={k}><label className="label">{l}</label><input className="input !py-2.5" value={String(b[k] ?? '')} onChange={(e) => setEdit((x) => ({ ...x, [b.id]: { ...b, [k]: e.target.value } }))} /></div>
             ))}
+            <div className="grid grid-cols-2 gap-3">
+              {([['openTime', 'Açılış (Bakı vaxtı)'], ['closeTime', 'Bağlanış (Bakı vaxtı)']] as const).map(([k, l]) => (
+                <div key={k}><label className="label">{l}</label><input type="time" className="input !py-2.5" value={(b[k] ?? '').slice(0, 5)} onChange={(e) => setEdit((x) => ({ ...x, [b.id]: { ...b, [k]: e.target.value } }))} /></div>
+              ))}
+            </div>
+            <p className="text-xs text-ivory-400">Boş qalsa, filial sifarişi hər saat qəbul edir. Dolu olsa, bu saatlardan kənarda sifariş qəbul olunmur.</p>
             <div className="flex flex-wrap gap-4 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" checked={b.available} onChange={(e) => setEdit((x) => ({ ...x, [b.id]: { ...b, available: e.target.checked } }))} className="accent-[#F67626]" />Sifariş qəbul edir</label>
               <label className="flex items-center gap-2"><input type="checkbox" checked={b.isPlaceholder} onChange={(e) => setEdit((x) => ({ ...x, [b.id]: { ...b, isPlaceholder: e.target.checked } }))} className="accent-[#F67626]" />Məlumat təsdiqlənməyib</label>
@@ -127,7 +134,8 @@ export function Promos({ sb }: { sb: SB }) {
             <span>{x.type === 'percent' ? `${x.value}%` : money(x.value)}</span>
             <span className="text-ivory-400">min. {money(x.minOrder)}</span>
             {x.expiresAt && <span className="text-ivory-400">bitir: {x.expiresAt.slice(0, 10)}</span>}
-            <label className="ml-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={x.active} onChange={(e) => save({ ...x, active: e.target.checked })} className="accent-[#F67626]" />Aktiv</label>
+            <label className="ml-auto flex items-center gap-1 text-xs"><input type="checkbox" checked={Boolean(x.firstOrderOnly)} onChange={(e) => save({ ...x, firstOrderOnly: e.target.checked })} className="accent-[#F67626]" />Yalnız ilk sifariş</label>
+            <label className="flex items-center gap-1 text-xs"><input type="checkbox" checked={x.active} onChange={(e) => save({ ...x, active: e.target.checked })} className="accent-[#F67626]" />Aktiv</label>
             <button className="text-xs text-ivory-400 hover:text-shu" onClick={() => del(x.code)}>Sil</button>
           </li>
         ))}

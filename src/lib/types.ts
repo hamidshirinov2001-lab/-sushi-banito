@@ -75,6 +75,9 @@ export interface Branch {
   phone: string;
   whatsapp: string;
   hours: string;
+  /** Baku time "HH:MM"; empty = not confirmed by the owner yet (no time limit) */
+  openTime?: string | null;
+  closeTime?: string | null;
   coverage: string; // free-text description of covered areas
   zoneIds: string[] | 'all';
   available: boolean;
@@ -88,6 +91,8 @@ export interface PromoCode {
   minOrder: number;
   active: boolean;
   expiresAt?: string | null;
+  /** Only for a phone number without an earlier (not cancelled) order; enforced in place_order */
+  firstOrderOnly?: boolean;
 }
 
 // ---- Cart ----

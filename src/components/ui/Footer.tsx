@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCatalog } from '@/store/catalog';
+import { hoursLabel } from '@/lib/hours';
 import { PrivacyToggle } from './PrivacyToggle';
 
 export function Footer() {
@@ -25,7 +26,7 @@ export function Footer() {
             {branches.map((b) => (
               <li key={b.id}>
                 {b.name.replace('Sushi Banito – ', '')}
-                <span className="block text-xs text-ivory-400">{b.hours}</span>
+                <span className="block text-xs text-ivory-400">{hoursLabel(b)}</span>
               </li>
             ))}
           </ul>

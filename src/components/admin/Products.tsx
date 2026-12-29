@@ -32,7 +32,9 @@ export function Products({ sb }: { sb: SB }) {
 
   const save = async () => {
     if (!edit) return;
-    if (!edit.name.trim() || edit.price < 0 || edit.pieces < 1) return setErr('Ad, qiymət və parça sayı vacibdir');
+    if (!edit.name.trim() || edit.price < 0) return setErr('Ad və qiymət vacibdir');
+    // 0 is a real value (sets, drinks, sauces); an emptied field is NaN and is not turned into 0
+    if (!Number.isInteger(edit.pieces) || edit.pieces < 0) return setErr('Parça sayı 0 və ya müsbət tam ədəd olmalıdır');
     const p = { ...edit, id: edit.id || slugify(edit.name) };
     setBusy(true);
     const { error } = await sb.from('products').upsert(productToRow(p));
@@ -136,7 +138,7 @@ export function Products({ sb }: { sb: SB }) {
                 </select></div>
               <div><label className="label">Qiymət (AZN)</label><input type="number" step="0.01" min="0" className="input" value={edit.price} onChange={(e) => F('price', Number(e.target.value))} /></div>
               <div><label className="label">Promo qiymət (boş = yoxdur)</label><input type="number" step="0.01" min="0" className="input" value={edit.promoPrice ?? ''} onChange={(e) => F('promoPrice', e.target.value === '' ? null : Number(e.target.value))} /></div>
-              <div><label className="label">Parça sayı</label><input type="number" min="1" className="input" value={edit.pieces} onChange={(e) => F('pieces', Number(e.target.value))} /></div>
+              <div><label className="label">Parça sayı</label><input type="number" min="0" step="1" className="input" value={Number.isNaN(edit.pieces) ? '' : edit.pieces} onChange={(e) => F('pieces', e.target.value === '' ? NaN : Number(e.target.value))} /></div>
               <div><label className="label">Sıra</label><input type="number" className="input" value={edit.sort} onChange={(e) => F('sort', Number(e.target.value))} /></div>
               <div className="md:col-span-2"><label className="label">Təsvir</label><textarea rows={2} className="input" value={edit.description} onChange={(e) => F('description', e.target.value)} /></div>
               <div className="md:col-span-2"><label className="label">Tərkib (vergüllə)</label><input className="input" value={edit.ingredients.join(', ')} onChange={(e) => F('ingredients', e.target.value.split(',').map((s) => s.trim()).filter(Boolean))} /></div>
@@ -148,7 +150,7 @@ export function Products({ sb }: { sb: SB }) {
                     <img src={edit.imageUrl} alt="" className="h-20 w-20 rounded-xl object-cover" />
                   )}
                   <input type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} className="text-sm" />
-                  {edit.imageUrl && <button className="text-xs text-shu" onClick={() => setEdit({ ...edit, imageUrl: null, imageMeta: null })}>Şəkli sil</button>}
+                  {edit.imageUrl && <button className="text-xs text-red-300" onClick={() => setEdit({ ...edit, imageUrl: null, imageMeta: null })}>Şəkli sil</button>}
                   {progress && <span className="text-xs text-ivory-400" role="status">{progress}</span>}
                   {edit.imageMeta && !progress && <span className="text-xs text-ivory-400">Orijinal saxlanılıb · {edit.imageMeta.widths.length} ölçü · {edit.imageMeta.avif ? 'AVIF + WebP' : 'WebP'}</span>}
                 </div>
@@ -165,7 +167,7 @@ export function Products({ sb }: { sb: SB }) {
                 ))}
               </div>
             </div>
-            {err && <p className="mt-4 text-sm text-shu">{err}</p>}
+            {err && <p role="alert" className="mt-4 text-sm text-red-300">{err}</p>}
             <div className="mt-6 flex justify-end gap-2">
               <button className="btn-ghost" onClick={() => setEdit(null)}>Ləğv et</button>
               <button className="btn-primary" onClick={save} disabled={busy}>{busy ? '…' : 'Yadda saxla'}</button>

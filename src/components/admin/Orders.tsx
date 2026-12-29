@@ -14,7 +14,7 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
 
   const q = useQuery<any[]>(async () => {
     let query = sb.from('orders').select('*, order_items(*)').gte('created_at', `${from}T00:00:00`).lte('created_at', `${to}T23:59:59`).order('created_at', { ascending: false }).limit(500);
-    if (status === 'active') query = query.in('status', ['new', 'confirmed', 'preparing', 'on_the_way']);
+    if (status === 'active') query = query.in('status', ['new', 'confirmed', 'preparing', 'ready', 'on_the_way']);
     else if (status !== 'all') query = query.eq('status', status);
     if (branch) query = query.eq('branch_id', branch);
     return query;
