@@ -2,6 +2,7 @@
 import type { CartLine } from '@/lib/types';
 import { AnimatedPrice } from './AnimatedPrice';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useUI } from '@/store/ui';
@@ -13,6 +14,8 @@ import { useT } from '@/i18n';
 import { money } from '@/lib/format';
 import { ProductImage } from './ProductImage';
 import { EmptyBox, Qty } from './bits';
+import { BackToMenu } from './BackToMenu';
+import { leaveOverlay } from './OverlayHistory';
 import { CakePlan } from '@/components/cake/CakePlan';
 import { useCake } from '@/store/cake';
 import { PromoInput } from './PromoInput';
@@ -27,6 +30,12 @@ export function CartDrawer() {
   const byId = useCatalog((s) => s.byId);
   const setZone = useCart((s) => s.setZone);
   const zoneId = useCart((s) => s.zoneId);
+  const pathname = usePathname();
+  const onMenu = Boolean(pathname?.startsWith('/menu'));
+  const onCheckout = Boolean(pathname?.startsWith('/checkout'));
+  // from the menu itself the cart only has to close; from any other page the menu opens where it was left
+  const toMenu = (cls: string, label: string) =>
+    onMenu ? <button type="button" onClick={() => setOpen(false)} className={cls}>{label}</button> : <BackToMenu className={cls} onLeave={leaveOverlay}>{label}</BackToMenu>;
   const [mounted, setMounted] = useState(false);
   const [undo, setUndo] = useState<{ line: CartLine; title: string } | null>(null);
   useEffect(() => {
@@ -97,10 +106,8 @@ export function CartDrawer() {
             {views.length === 0 ? (
               <EmptyBox title={t.cart.empty} sub={t.cart.emptySub}>
                 <div className="mt-6 flex gap-3">
-                  <Link href="/menu" onClick={() => setOpen(false)} className="btn-primary">
-                    {t.nav.menu}
-                  </Link>
-                  <Link href="/builder" onClick={() => setOpen(false)} className="btn-ghost">
+                  {toMenu('btn-primary', t.nav.menu)}
+                  <Link href="/builder" onClick={leaveOverlay} className="btn-ghost">
                     {t.nav.builder}
                   </Link>
                 </div>
@@ -136,7 +143,7 @@ export function CartDrawer() {
                           )}
                           <div className="mt-2 flex items-center justify-between">
                             {v.design ? (
-                              <Link href="/sushi-cake" onClick={() => { useCake.getState().edit(v.key, v.design!); setOpen(false); }} className="inline-flex min-h-[36px] items-center text-sm font-semibold text-sushi underline underline-offset-4">Bax və dəyiş</Link>
+                              <Link href="/sushi-cake" onClick={() => { useCake.getState().edit(v.key, v.design!); leaveOverlay(); }} className="inline-flex min-h-[36px] items-center text-sm font-semibold text-sushi underline underline-offset-4">Bax və dəyiş</Link>
                             ) : (
                               <Qty small value={v.qty} onChange={(q) => setQty(v.key, q)} />
                             )}
@@ -170,9 +177,16 @@ export function CartDrawer() {
                       <AnimatedPrice value={totals.total} className="font-display text-3xl text-sushi" />
                     </div>
                   </div>
-                  <Link href="/checkout" onClick={() => setOpen(false)} className="btn-primary w-full !py-4 text-base">
-                    {t.cart.checkout} →
-                  </Link>
+                  <div>
+                    {onCheckout ? (
+                      <button type="button" onClick={() => setOpen(false)} className="btn-primary w-full !py-4 text-base">{t.cart.checkout} →</button>
+                    ) : (
+                      <Link href="/checkout" onClick={leaveOverlay} className="btn-primary w-full !py-4 text-base">
+                        {t.cart.checkout} →
+                      </Link>
+                    )}
+                    {toMenu('mt-1 flex min-h-[44px] w-full items-center justify-center text-sm font-semibold text-ivory-200 hover:text-ivory', '← Menyuya qayıt')}
+                  </div>
                 </div>
               </>
             )}

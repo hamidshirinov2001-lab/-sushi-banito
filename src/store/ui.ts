@@ -9,6 +9,8 @@ export interface PastOrder { token: string | null; number: number | null; at: nu
 interface UIState {
   cartOpen: boolean;
   quickView: string | null;
+  /** the box summary on phones (/builder) */
+  boxSheet: boolean;
   toast: { id: number; text: string } | null;
   favorites: string[];
   recent: string[];
@@ -31,11 +33,12 @@ export const useUI = create<UIState>()(
     (set) => ({
       cartOpen: false,
       quickView: null,
+      boxSheet: false,
       toast: null,
       favorites: [],
       recent: [],
       lastOrder: null,
-      setCartOpen: (cartOpen) => set({ cartOpen }),
+      setCartOpen: (cartOpen) => set(cartOpen ? { cartOpen, quickView: null, boxSheet: false } : { cartOpen }),
       openQuickView: (id) =>
         set((s) => (id && track('product_view', id), { quickView: id, recent: id ? [id, ...s.recent.filter((r) => r !== id)].slice(0, 8) : s.recent })),
       notify: (text) => set({ toast: { id: Date.now(), text } }),
