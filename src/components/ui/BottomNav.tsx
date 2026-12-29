@@ -25,7 +25,7 @@ export function BottomNav() {
   useEffect(() => {
     setMounted(true);
   }, []);
-  if (pathname?.startsWith('/admin') || pathname?.startsWith('/builder') || pathname?.startsWith('/checkout')) return null;
+  if (pathname?.startsWith('/admin') || pathname?.startsWith('/builder') || pathname?.startsWith('/sushi-cake') || pathname?.startsWith('/checkout')) return null;
 
   const items = [
     { href: '/', label: t.nav.home, d: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z' },

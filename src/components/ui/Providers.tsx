@@ -4,6 +4,7 @@ import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { usePathname } from 'next/navigation';
 import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
+import { useCake } from '@/store/cake';
 import { CartDrawer } from './CartDrawer';
 import { QuickView } from './QuickView';
 import { useThemeSync } from '@/lib/theme';
@@ -44,6 +45,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     load();
   }, [load]);
+  // whether sushi cakes are offered, and their settings: one small request, after the page itself
+  useEffect(() => {
+    if (isAdmin) return;
+    const id = setTimeout(() => useCake.getState().load(), 1200);
+    return () => clearTimeout(id);
+  }, [isAdmin, pathname]);
   // Changes from the admin panel reach a page that is already open: every minute while it is on screen, and when the
   // visitor comes back to it, moves to another page or gets the connection back.
   useEffect(() => {

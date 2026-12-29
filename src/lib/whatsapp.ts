@@ -29,6 +29,7 @@ export function buildOrderMessage(opts: {
   lines.forEach((l, i) => {
     L.push(`${i + 1}. ${l.title} × ${l.qty}${l.pieces ? ` — ${l.pieces * l.qty} əd.` : ''} — ${moneyText(l.total)}`);
     if (l.details) l.details.forEach((d) => L.push(`    • ${d.name} × ${d.qty}${d.pieces ? ` (${d.pieces} əd.)` : ''}`));
+    if (l.extra) l.extra.forEach((x) => L.push(`    • ${x.label}: ${x.value.replace('₼', 'AZN')}`));
   });
   L.push('');
   L.push(`🔢 *Cəmi parça:* ${totals.pieces}`);

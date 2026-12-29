@@ -336,9 +336,10 @@ function scallions(count: number, seed: number) {
 }
 
 // ------------------------------------------------------------------ roll
-export function createRealRoll(kind: string): THREE.Group {
+/** `lite`: without grains and crumbs and without the hidden lower face, for scenes with a hundred pieces at once. */
+export function createRealRoll(kind: string, lite = false): THREE.Group {
   const def = ROLL_DEFS[kind];
-  const T = tier();
+  const T = lite ? { ...tier(), grains: 0, crumbs: 0 } : tier();
   const seed = [...kind].reduce((h, c) => h + c.charCodeAt(0), 0) % 97;
   const grp = new THREE.Group();
 
@@ -356,7 +357,7 @@ export function createRealRoll(kind: string): THREE.Group {
 
   // --- outer detail
   if (def.coat === 'tobiko') {
-    const n = Math.round(2200 * Math.max(T.grains, 0.5)) || 0;
+    const n = lite ? 0 : Math.round(2200 * Math.max(T.grains, 0.5)) || 0;
     if (n) grp.add(instanced(eggGeo(), MAT.tobiko(), scatter(`tobiko-${kind}`, sideG, n, seed + 5, [[0.035, 0.95, 0.42], [0.03, 0.9, 0.36], [0.045, 1, 0.47]], 'random', 0.006)));
     else side.material = phys('r2-tobiko-flat', { color: '#f2702a', roughness: 0.25, clearcoat: 0.8 });
   }
@@ -385,10 +386,12 @@ export function createRealRoll(kind: string): THREE.Group {
   face.position.y = H / 2;
   face.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).receiveShadow = true; });
   grp.add(face);
-  const bottom = face.clone();
-  bottom.rotation.x = Math.PI;
-  bottom.position.y = -H / 2;
-  grp.add(bottom);
+  if (!lite) {
+    const bottom = face.clone();
+    bottom.rotation.x = Math.PI;
+    bottom.position.y = -H / 2;
+    grp.add(bottom);
+  }
 
   // --- fillings (solid through the roll; their caps sit just proud of the rice)
   for (const f of fillings(kind, def.fills, noriR)) grp.add(f);
