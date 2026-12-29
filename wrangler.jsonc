@@ -7,8 +7,13 @@
   // public address: https://sushi-banito.hamidshirinov-2001.workers.dev (preview links per build stay off)
   "workers_dev": true,
   "preview_urls": false,
+  // STAGING ONLY: a test backend answers /rest/v1/*, and "previews" lets Workers Builds publish this branch as a Preview
+  "main": "./staging/worker.mjs",
+  "previews": {},
   "assets": {
     "directory": "./out",
+    "binding": "ASSETS",
+    "run_worker_first": ["/rest/v1/*"],
     "not_found_handling": "404-page",
     "html_handling": "force-trailing-slash"
   }
