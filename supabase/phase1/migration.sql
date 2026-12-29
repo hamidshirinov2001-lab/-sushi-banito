@@ -1,4 +1,4 @@
--- BANITO SUSHI — Phase 1 (bugs 2, 5, 6). NOT APPLIED to production: needs the owner's approval.
+-- BANITO SUSHI — Phase 1 (bugs 2, 5, 6). Applied to production on 2026-12-29 with the owner's approval (migration phase1_bugs_2_5_6).
 -- Additive only: 3 new columns, 2 helper functions, 3 replaced functions. No rows are deleted, no column is dropped.
 -- Apply BEFORE the matching website code goes live. Undo with rollback.sql.
 begin;
