@@ -286,7 +286,7 @@ export function Delivery() {
               <option key={z.id} value={z.id}>{z.name}</option>
             ))}
           </select>
-          <div className="mt-8 flex items-end justify-between gap-4">
+          <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs uppercase tracking-[0.25em] text-ivory-400">Çatdırılma haqqı</p>
               <p className="mt-2 whitespace-nowrap font-display text-[clamp(2.25rem,11vw,3.75rem)] font-extrabold leading-none text-sushi md:text-7xl">{sel ? (sel.fee === 0 ? 'Pulsuz' : money(sel.fee)) : '—'}</p>
