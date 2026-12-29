@@ -86,6 +86,7 @@ export function ProductImage({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      key={src} // a new element when the photo replaces the illustration: a reused one downloads at once, even far off screen
       src={src}
       srcSet={src.startsWith('/thumbs/') ? `${src.replace('/thumbs/', '/thumbs/w320/')} 320w, ${src} 600w` : undefined}
       sizes={sizes}
