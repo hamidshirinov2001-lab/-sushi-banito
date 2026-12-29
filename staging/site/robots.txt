@@ -6,4 +6,4 @@ Disallow: /success
 Disallow: /favorites
 Disallow: /track
 
-Sitemap: https://sushi-banito-git-staging-phase-2-sushi-banito.vercel.app/sitemap.xml
+Sitemap: https://staging-phase-2-sushi-banito.hamidshirinov-2001.workers.dev/sitemap.xml

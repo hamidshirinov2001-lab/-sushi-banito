@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "echo prebuilt from 386235f",
+  "buildCommand": "echo prebuilt from 42c360d",
   "outputDirectory": "staging/site",
   "rewrites": [
     {
