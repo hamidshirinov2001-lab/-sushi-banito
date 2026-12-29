@@ -238,8 +238,8 @@ html[data-site]::after {
 [data-site] .surface { background-image: var(--tile); background-size: 256px; background-blend-mode: soft-light; }
 /* a bar that spans the screen edge to edge although its column is narrower */
 [data-site] .surface-bar { background-color: rgb(var(--c-ink)); box-shadow: 0 0 0 100vmax rgb(var(--c-ink)); clip-path: inset(0 -100vmax); }
+[data-site] .card:not([class*='border-sushi']) { border-color: rgb(var(--c-ivory) / 0.09); } /* a selected card keeps its own outline */
 [data-site] .card {
-  border-color: rgb(var(--c-ivory) / 0.09);
   background-color: rgb(var(--c-ink-800));
   background-image: var(--tile), linear-gradient(rgb(var(--c-ink-700)), rgb(var(--c-ink-800)));
   background-size: 256px, auto;
