@@ -37,6 +37,14 @@ const FORM_KEY = 'banito-checkout-form';
 
 const PENDING_KEY = 'banito-pending-order';
 
+/** What the customer is about to pay for: unit prices of everything in the cart and the delivery fee. */
+const priceSignature = () => {
+  const { byId, zones } = useCatalog.getState();
+  const { lines, zoneId } = useCart.getState();
+  const items = flattenForOrder(lines).map((i) => [i, byId[i.product_id]?.price, byId[i.product_id]?.promoPrice ?? null]);
+  return JSON.stringify([items, zones.find((z) => z.id === zoneId)?.fee]);
+};
+
 export function Checkout() {
   const t = useT();
   const router = useRouter();
@@ -124,6 +132,18 @@ export function Checkout() {
     }
     if (busy || sending.current) return;
     sending.current = true;
+    if (isSupabaseConfigured) {
+      // the total on screen must be the one that is charged: if a price was changed meanwhile, show it and ask again
+      const seen = priceSignature();
+      setBusy(true);
+      await Promise.race([useCatalog.getState().refresh(), new Promise((r) => setTimeout(r, 4000))]);
+      if (priceSignature() !== seen) {
+        setBusy(false);
+        sending.current = false;
+        setError('Menyuda qiymət və ya məhsul yeniləndi. Yeni məbləği yoxlayıb sifarişi yenidən təsdiqləyin.');
+        return;
+      }
+    }
     // idempotency key: the same order (same items, zone, branch, phone, address) keeps the same key for 30 minutes,
     // also after leaving and re-opening checkout, so a retry after a lost connection can never create a second order
     const sig = JSON.stringify({ i: flattenForOrder(lines), zoneId, branchId, phone, a: form.address.trim() });

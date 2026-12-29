@@ -44,6 +44,26 @@ export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     load();
   }, [load]);
+  // Changes from the admin panel reach a page that is already open: every minute while it is on screen, and when the
+  // visitor comes back to it, moves to another page or gets the connection back.
+  useEffect(() => {
+    if (isAdmin) return;
+    const check = (age: number) => () => {
+      if (document.visibilityState === 'visible') useCatalog.getState().refresh(age);
+    };
+    const tick = setInterval(check(0), 60_000);
+    const back = check(10_000);
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('online', back);
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('online', back);
+    };
+  }, [isAdmin]);
+  useEffect(() => {
+    if (!isAdmin && useCatalog.getState().loaded) useCatalog.getState().refresh(15_000);
+  }, [pathname, isAdmin]);
   return (
     // "reduce motion" in the phone's settings: drawers and dialogs appear without sliding or scaling (fades stay)
     <MotionConfig reducedMotion="user">
