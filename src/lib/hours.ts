@@ -1,6 +1,7 @@
 /* One place for branch opening hours. The same rule runs on the server (branch_is_open in the database),
  * which has the last word when an order is placed. Times are Baku time ("HH:MM"), whatever the visitor's clock zone. */
 import { useEffect, useState } from 'react';
+import { isUnsettled, NOTE } from './settled';
 import type { Branch } from './types';
 
 type Hours = Pick<Branch, 'openTime' | 'closeTime'>;
@@ -21,7 +22,15 @@ export function isOpenAt(b: Hours, at: Date): boolean {
   return o < c ? t >= o && t < c : t >= o || t < c;
 }
 
-export const hoursLabel = (b: Branch) => (b.openTime && b.closeTime ? `${hm(b.openTime)} – ${hm(b.closeTime)}` : b.hours);
+/** the address without the note: the district itself is right */
+export const publicAddress = (s: string) => s.replace(NOTE, '').trim();
+/** a list that still has to be confirmed is not shown as a fact */
+export const publicCoverage = (s: string) => (isUnsettled(s) ? '' : s.trim());
+
+export const hoursKnown = (b: Branch) => Boolean(b.openTime && b.closeTime) || Boolean(b.hours.trim() && !isUnsettled(b.hours));
+export const hoursLabel = (b: Branch) => (b.openTime && b.closeTime ? `${hm(b.openTime)} – ${hm(b.closeTime)}` : hoursKnown(b) ? b.hours : 'İş saatını zəng edib dəqiqləşdirin');
+/** without confirmed hours the site can only say that it takes orders */
+export const openLabel = (b: Branch) => (b.openTime && b.closeTime ? '● Açıqdır' : '● Sifariş qəbul edir');
 
 /** 'off' = switched off in the admin panel, 'closed' = outside opening hours */
 export function branchStatus(b: Branch, at: Date | null): 'open' | 'closed' | 'off' {

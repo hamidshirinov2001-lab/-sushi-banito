@@ -16,7 +16,9 @@ import { BottomNav } from '@/components/ui/BottomNav';
 import { Footer } from '@/components/ui/Footer';
 import { THEME_SCRIPT } from '@/lib/themeScript';
 import { SITE_URL } from '@/lib/format';
+import { OG } from '@/lib/seo';
 import { defaultBranches } from '@/data/delivery';
+import { isUnsettled } from '@/lib/settled';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -27,16 +29,9 @@ export const metadata: Metadata = {
   description:
     'Sushi Banito — 2019-dan bəri Bakıda sushi çatdırılması. Philadelphia, California, isti rollar və sushi setləri. Öz sushi qutunu 3D-də qur və bir neçə kliklə sifariş et.',
   keywords: ['Sushi Baku', 'Sushi Bakı', 'Sushi çatdırılması', 'Sushi sifarişi', 'Sushi Banito', 'sushi set Bakı', 'Həzi Aslanov sushi', 'Yasamal sushi'],
-  alternates: { canonical: '/' },
-  openGraph: {
-    type: 'website',
-    locale: 'az_AZ',
-    url: SITE_URL,
-    siteName: 'Sushi Banito',
-    title: 'Sushi Banito — Your Sushi. Your Moment.',
-    description: 'Bakıda premium sushi çatdırılması. Öz sushi qutunu 3D-də qur və sifariş et.',
-  },
-  twitter: { card: 'summary_large_image', title: 'Sushi Banito Bakı', description: 'Premium sushi çatdırılması — Bakı.' },
+  // pages without a card of their own (tracking links sent on WhatsApp, for example) still get the brand card
+  openGraph: { type: 'website', locale: 'az_AZ', siteName: 'Sushi Banito', title: 'Sushi Banito — Sushi çatdırılması Bakı', description: 'Bakıda sushi çatdırılması. Öz sushi qutunu 3D-də qur və sifariş et.', images: [OG] },
+  twitter: { card: 'summary_large_image', images: [OG.url] },
   robots: { index: true, follow: true },
 };
 
@@ -57,16 +52,18 @@ const jsonLd = {
   priceRange: '₼₼',
   areaServed: 'Baku, Azerbaijan',
   acceptsReservations: false,
-  hasMenu: `${SITE_URL}/menu`,
+  hasMenu: `${SITE_URL}/menu/`,
   foundingDate: '2019',
   logo: `${SITE_URL}/brand/logo-square.jpg`,
+  image: `${SITE_URL}/og.jpg`,
   department: defaultBranches.map((b) => ({
     '@type': 'Restaurant',
     name: b.name,
     telephone: b.phone,
-    address: { '@type': 'PostalAddress', streetAddress: b.address, addressLocality: 'Bakı', addressCountry: 'AZ' },
+    // a street is given to search engines only when the restaurant has confirmed it
+    address: { '@type': 'PostalAddress', ...(isUnsettled(b.address) ? {} : { streetAddress: b.address }), addressLocality: 'Bakı', addressCountry: 'AZ' },
   })),
-  potentialAction: { '@type': 'OrderAction', target: `${SITE_URL}/menu`, deliveryMethod: 'http://purl.org/goodrelations/v1#DeliveryModeOwnFleet' },
+  potentialAction: { '@type': 'OrderAction', target: `${SITE_URL}/menu/`, deliveryMethod: 'http://purl.org/goodrelations/v1#DeliveryModeOwnFleet' },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

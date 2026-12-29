@@ -9,7 +9,7 @@ import { categories } from '@/data/categories';
 import { promotions } from '@/data/site';
 import { unitPrice } from '@/lib/pricing';
 import { money, cx } from '@/lib/format';
-import { branchStatus, closedNote, hoursLabel, useNow } from '@/lib/hours';
+import { branchStatus, closedNote, hoursLabel, openLabel, publicAddress, publicCoverage, useNow } from '@/lib/hours';
 import type { Product } from '@/lib/types';
 import { HomeProductCard } from './HomeProductCard';
 import { ProductImage } from '@/components/ui/ProductImage';
@@ -106,7 +106,7 @@ export function SignatureSets() {
         <article className="rv group relative overflow-hidden rounded-[2rem] border border-kin/15 sec-lacquer lg:col-span-7">
           <button onClick={() => openQuickView(feature.id)} className="block w-full" aria-label={`${feature.name} — ətraflı`}>
             <div className="relative mx-auto aspect-[4/3] w-full max-w-[640px] p-6 transition duration-700 ease-out group-hover:scale-[1.03] md:p-10">
-              <ProductImage product={feature} priority className="h-full w-full object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,.55)]" />
+              <ProductImage product={feature} className="h-full w-full object-contain drop-shadow-[0_30px_40px_rgba(0,0,0,.55)]" />
             </div>
           </button>
           <div className="flex flex-wrap items-end justify-between gap-4 border-t border-ivory/5 p-6 md:p-8">
@@ -289,7 +289,7 @@ export function Delivery() {
           <div className="mt-8 flex items-end justify-between gap-4">
             <div>
               <p className="text-xs uppercase tracking-[0.25em] text-ivory-400">Çatdırılma haqqı</p>
-              <p className="mt-2 font-display text-6xl font-extrabold text-sushi md:text-7xl">{sel ? (sel.fee === 0 ? 'Pulsuz' : money(sel.fee)) : '—'}</p>
+              <p className="mt-2 whitespace-nowrap font-display text-[clamp(2.25rem,11vw,3.75rem)] font-extrabold leading-none text-sushi md:text-7xl">{sel ? (sel.fee === 0 ? 'Pulsuz' : money(sel.fee)) : '—'}</p>
             </div>
             {sel && <Link href="/menu" className="btn-primary min-h-[48px]">Sifariş et →</Link>}
           </div>
@@ -322,10 +322,10 @@ export function Delivery() {
                   <p className="text-[11px] uppercase tracking-[0.3em] text-kin">Filial</p>
                   <h3 className="mt-1 font-display text-2xl font-bold">{b.name.replace('Sushi Banito – ', '')}</h3>
                 </div>
-                <span className={cx('rounded-full px-3 py-1 text-xs', branchStatus(b, now) === 'open' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-shu/20 text-red-300')}>{{ open: '● Açıqdır', closed: closedNote(b), off: 'Müvəqqəti bağlı' }[branchStatus(b, now)]}</span>
+                <span className={cx('rounded-full px-3 py-1 text-xs', branchStatus(b, now) === 'open' ? 'bg-emerald-500/15 text-emerald-300' : 'bg-shu/20 text-red-300')}>{{ open: openLabel(b), closed: closedNote(b), off: 'Müvəqqəti bağlı' }[branchStatus(b, now)]}</span>
               </div>
-              <p className="mt-4 text-sm text-ivory-400">{b.address}</p>
-              <p className="mt-1 text-sm text-ivory-400">{hoursLabel(b)} · {b.coverage}</p>
+              <p className="mt-4 text-sm text-ivory-400">{publicAddress(b.address)}</p>
+              <p className="mt-1 text-sm text-ivory-400">{[hoursLabel(b), publicCoverage(b.coverage)].filter(Boolean).join(' · ')}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <button disabled={!b.available} onClick={() => setBranch(b.id)} className={cx('min-h-[44px]', branchId === b.id ? 'btn-primary' : 'btn-ghost')}>
                   {branchId === b.id ? '✓ Seçildi' : 'Bu filialı seç'}

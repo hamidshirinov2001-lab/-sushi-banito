@@ -8,12 +8,14 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
   const [status, setStatus] = useState('active');
   const [branch, setBranch] = useState('');
   const [from, setFrom] = useState(isoDay(daysAgo(7)));
-  const [to, setTo] = useState(isoDay(new Date()));
+  // empty = up to now: a page left open past midnight keeps showing new orders
+  const [to, setTo] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [live, setLive] = useState(0);
 
   const q = useQuery<any[]>(async () => {
-    let query = sb.from('orders').select('*, order_items(*)').gte('created_at', `${from}T00:00:00`).lte('created_at', `${to}T23:59:59`).order('created_at', { ascending: false }).limit(500);
+    let query = sb.from('orders').select('*, order_items(*)').gte('created_at', `${from}T00:00:00+04:00`).order('created_at', { ascending: false }).limit(500);
+    if (to) query = query.lte('created_at', `${to}T23:59:59.999+04:00`);
     if (status === 'active') query = query.in('status', ['new', 'confirmed', 'preparing', 'ready', 'on_the_way']);
     else if (status !== 'all') query = query.eq('status', status);
     if (branch) query = query.eq('branch_id', branch);
@@ -49,7 +51,7 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
 
   const exportCsv = () =>
     download(
-      `sifarisler-${from}-${to}.csv`,
+      `sifarisler-${from}-${to || isoDay(new Date())}.csv`,
       toCSV((q.data ?? []).map((o) => ({ nomre: o.order_number, tarix: fmtDate(o.created_at), musteri: o.customer_name, telefon: o.phone, unvan: o.address, erazi: o.zone_name, filial: o.branch_id, status: STATUS[o.status]?.label, mebleg: o.total })))
     );
 

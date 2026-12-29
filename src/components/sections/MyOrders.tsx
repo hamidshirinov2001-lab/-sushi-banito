@@ -20,7 +20,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
 };
 
 const date = (t: number) =>
-  new Date(t).toLocaleString('az-AZ', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' });
+  new Date(t).toLocaleString('az-AZ', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baku' });
 
 /** Adds the lines of a past order back to the cart; items no longer on the menu are skipped and counted. */
 export function reorder(lines: CartLine[]): { added: number; skipped: number } {

@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
+import { pageMeta } from '@/lib/seo';
 import { MenuView } from '@/components/sections/MenuView';
 
-export const metadata: Metadata = {
+export const metadata = pageMeta({
   title: 'Menyu — Sushi sifarişi Bakı',
   description: 'Sushi Banito menyusu: sushi setləri, Philadelphia, California, isti rollar, maki, tempura və sushi burgerlər. Bakıda sushi çatdırılması.',
-  alternates: { canonical: '/menu' },
-};
+  path: '/menu/',
+});
 
 export default function MenuPage() {
   return (

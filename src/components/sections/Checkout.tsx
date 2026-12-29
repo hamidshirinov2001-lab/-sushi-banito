@@ -9,7 +9,7 @@ import { track } from '@/lib/analytics';
 import { useCartView } from '@/lib/useCartView';
 import { useT } from '@/i18n';
 import { money, normalizePhone, cx } from '@/lib/format';
-import { flattenForOrder } from '@/lib/pricing';
+import { flattenForOrder, piecesText } from '@/lib/pricing';
 import { CAKE_ERRORS, cakePayload, cakeProblem, newRef } from '@/lib/cake';
 import { useCake } from '@/store/cake';
 import { buildOrderMessage, whatsappUrl, PAYMENT_LABEL } from '@/lib/whatsapp';
@@ -284,7 +284,7 @@ export function Checkout() {
 
   return (
     <div className="container-x pb-32 pt-28 md:pt-36">
-      <p className="eyebrow mb-3">Checkout</p>
+      <p className="eyebrow mb-3">Sifariş</p>
       <h1 className="h-display mb-10 text-[clamp(1.4rem,7.4vw,2.25rem)] md:text-6xl">{t.checkout.title}</h1>
       <form onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_420px]">
         <div className="space-y-6">
@@ -374,7 +374,7 @@ export function Checkout() {
           </ul>
           <PromoInput />
           <div className="space-y-1.5 text-sm">
-            <Row label={t.builder.totalPieces} value={String(totals.pieces)} />
+            {totals.pieces > 0 && <Row label={t.builder.totalPieces} value={piecesText(totals.pieces, totals.uncounted)} />}
             <Row label={t.common.subtotal} value={money(totals.subtotal)} />
             {totals.discount > 0 && <Row label={t.common.discount} value={`−${money(totals.discount)}`} accent />}
             <Row label={t.common.delivery} value={zone ? (zone.fee === 0 ? t.common.free : money(zone.fee)) : '—'} />

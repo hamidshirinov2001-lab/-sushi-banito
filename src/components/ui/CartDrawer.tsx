@@ -7,6 +7,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useUI } from '@/store/ui';
 import { useCart } from '@/store/cart';
 import { useCatalog } from '@/store/catalog';
+import { piecesText } from '@/lib/pricing';
 import { useCartView } from '@/lib/useCartView';
 import { useT } from '@/i18n';
 import { money } from '@/lib/format';
@@ -71,7 +72,7 @@ export function CartDrawer() {
               <div>
                 <p className="font-display text-2xl">{t.cart.title}</p>
                 <p className="text-xs text-ivory-400">
-                  {totals.count} məhsul · {totals.pieces} {t.common.pieces}
+                  {totals.count} məhsul{totals.pieces > 0 && ` · ${piecesText(totals.pieces, totals.uncounted)}${totals.uncounted ? '' : ` ${t.common.pieces}`}`}
                 </p>
               </div>
               <button onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full border border-ivory/10 hover:border-ivory/40" aria-label={t.common.close}>

@@ -3,6 +3,9 @@ import { azDate, occasionName, priceCake, typeName, type CakeConfig, type CakeDe
 import { NON_PIECE_CATEGORIES } from '@/data/categories';
 
 /** Extras and drinks are not sushi pieces */
+/** a set whose piece count the restaurant has not entered yet */
+export const piecesUnknown = (p: Pick<Product, 'category' | 'pieces'>) => p.category === 'sets' && !p.pieces;
+export const piecesText = (n: number, uncounted?: boolean) => (uncounted ? `${n} əd. + set` : String(n));
 export const sushiPieces = (p: Product) => (NON_PIECE_CATEGORIES.includes(p.category) ? 0 : p.pieces);
 
 export const unitPrice = (p: Product) => (p.promoPrice != null && p.promoPrice > 0 ? p.promoPrice : p.price);
@@ -83,6 +86,8 @@ export interface Totals {
   delivery: number;
   total: number;
   pieces: number;
+  /** true when a set without a known piece count is in the cart: "pieces" is then only a part */
+  uncounted?: boolean;
   count: number;
 }
 
@@ -95,7 +100,7 @@ export function computeTotals(views: LineView[], zone: DeliveryZone | null, prom
   const count = views.reduce((s, v) => s + v.qty, 0);
   const discount = promoDiscount(promo, promoBase(views));
   const delivery = zone ? zone.fee : 0;
-  return { subtotal, discount, delivery, total: Math.round((subtotal - discount + delivery) * 100) / 100, pieces, count };
+  return { subtotal, discount, delivery, total: Math.round((subtotal - discount + delivery) * 100) / 100, pieces, uncounted: views.some((v) => v.product && piecesUnknown(v.product)), count };
 }
 
 /** Flattens cart lines into items for the place_order RPC (a cake is sent separately, see cakePayload) */

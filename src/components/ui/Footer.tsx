@@ -19,7 +19,7 @@ export function Footer() {
       <div className="container-x grid gap-12 md:grid-cols-4">
         <div className="md:col-span-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-trim.png" alt="Sushi Banito — Sushi Delivery since 2019" className="h-36 w-auto" />
+          <img src="/brand/logo-trim-290.webp" width={274} height={290} loading="lazy" decoding="async" alt="Sushi Banito — Sushi Delivery since 2019" className="h-36 w-auto" />
           <p className="mt-5 max-w-sm text-sm leading-relaxed text-ivory-400">
             Bakıda premium sushi çatdırılması. Təzə məhsullar, ustalıqla hazırlanmış rollar və qapınıza qədər sürətli çatdırılma.
           </p>
