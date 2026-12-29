@@ -26,7 +26,7 @@ async function open(path, W, H) {
 const btn = (t, root = d) => [...root.querySelectorAll('button')].find((b) => b.textContent.trim() === t || b.getAttribute('aria-label') === t);
 const has = (t) => d.body.innerText.toLowerCase().includes(t.toLowerCase());
 const set = (el, v) => { const P = el.tagName === 'SELECT' ? w.HTMLSelectElement : w.HTMLInputElement; Object.getOwnPropertyDescriptor(P.prototype, 'value').set.call(el, v); el.dispatchEvent(new w.Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); };
-const side = () => d.documentElement.scrollWidth - w.innerWidth;
+const side = () => d.documentElement.scrollWidth - d.documentElement.clientWidth;
 const heavy = () => [...new Set(w.performance.getEntriesByType('resource').map((r) => r.name).filter((n) => HEAVY.test(n)).map((n) => n.match(HEAVY)[1]))];
 const photos = (m) => { document.cookie = 'staging-photos=' + m + '; path=/; max-age=' + (m ? 3600 : 0); };
 const scrollAll = async () => { for (let y = 0; y < d.body.scrollHeight; y += 400) { w.scrollTo({ top: y, behavior: 'instant' }); await zz(60); } await zz(1200); };
@@ -51,7 +51,7 @@ async function run(W, H) {
   clean(); await open('/menu/?cat=rolls', W, H);
   [...d.querySelectorAll('article h3 button')].find((b) => b.textContent.startsWith('Alaska')).click(); await until(() => d.querySelector('[role=dialog]')); await zz(500);
   const q = d.querySelector('[role=dialog]'), r = q.getBoundingClientRect();
-  ok(T + 'product details', q.innerText.includes('Alaska roll') && q.innerText.includes('8.00') && r.left >= 0 && r.right <= W + 1, q.querySelector('img').currentSrc.split('/').slice(-2).join('/'));
+  ok(T + 'product details', q.innerText.includes('Alaska roll') && q.innerText.includes('8.00') && q.innerText.includes('İllüstrasiya') && q.querySelector('img').currentSrc.includes('/thumbs/') && r.left >= 0 && r.right <= W + 1, q.querySelector('img').currentSrc.split('/').slice(-2).join('/'));
   btn('Artır', q).click(); await zz(150); btn('Artır', q).click(); await zz(150); q.querySelector('.btn-primary').click(); await zz(900);
   const cart = JSON.parse(localStorage.getItem('banito-cart-v1')).state.lines;
   const badge = [...d.querySelectorAll('header button')].find((b) => b.textContent.includes('Səbət'))?.textContent;
@@ -78,7 +78,7 @@ async function run(W, H) {
   const h = {}; for (const p of ['/', '/menu/', '/menu/?cat=rolls']) { await open(p, W, H); await zz(2000); h[p] = heavy(); }
   await open('/menu/', W, H); await scrollAll(); await zz(1500); const after = heavy().length;
   log(T + 'HEAVY original photos requested on open :: ' + JSON.stringify(h) + ' ; after scrolling the whole menu: ' + after);
-  ok(T + 'heavy photos not requested early (home 0, menu 0 on phones / at most 1 on desktop), and still load on scroll', h['/'].length === 0 && h['/menu/'].length <= (W < 700 ? 0 : 1) && after === 3);
+  ok(T + 'heavy photos not requested early (home 0, menu 0 on phones / at most 1 on desktop), and still load on scroll', h['/'].length === 0 && h['/menu/'].length <= (W < 700 ? 0 : 1) && h['/menu/?cat=rolls'].length === 0 && after === 2);
   photos(''); clean();
 }
 (async () => {
@@ -87,7 +87,7 @@ async function run(W, H) {
     const sizes = { 360: 740, 390: 844, 430: 932, 1440: 900 };
     for (const W of (Q.get('w') || '360,390,430,1440').split(',')) await run(+W, sizes[W] || 844);
     await open('/menu/', 390, 844); log('SCRIPTS ' + [...new Set([...d.scripts].map((s) => s.src.split('/').pop()).filter(Boolean))].sort().join(' '));
-    for (const [p, s] of [['/', 200], ['/menu', 200], ['/admin/', 200], ['/yoxdur/', 404], ['/sitemap.xml', 200], ['/robots.txt', 200]]) { const r = await fetch(p); ok('route ' + p, r.status === s, r.status + ' ' + new URL(r.url).pathname + ' ' + (r.headers.get('cache-control') || '')); }
+    for (const [p, s] of [['/', 200], ['/menu', 200], ['/admin/', 200], ['/checkout/', 200], ['/orders/', 200], ['/track/', 200], ['/yoxdur/', 404], ['/sitemap.xml', 200], ['/robots.txt', 200]]) { const r = await fetch(p); ok('route ' + p, r.status === s && (!/admin|checkout|orders|track/.test(p) || r.headers.get('cache-control') === 'no-store'), r.status + ' ' + new URL(r.url).pathname + ' ' + (r.headers.get('cache-control') || '')); }
   } catch (e) { ok('script finished', false, String(e.stack || e).slice(0, 500) + ' @ ' + w?.location.pathname + ' ' + d?.querySelector('[role=alert]')?.innerText); }
   collect();
   ok('no console errors, exceptions or CSP blocks (outside the deliberate errors)', !errs.length, [...new Set(errs)].slice(0, 12));
