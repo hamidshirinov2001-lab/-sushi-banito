@@ -4,9 +4,9 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sushi-banito",
   "compatibility_date": "2026-12-01",
-  // public address: https://sushi-banito.hamidshirinov-2001.workers.dev (preview links per build stay off)
+  // public address: https://sushi-banito.hamidshirinov-2001.workers.dev
   "workers_dev": true,
-  "preview_urls": false,
+  "preview_urls": true,
   // STAGING ONLY: a test backend answers /rest/v1/*, and "previews" lets Workers Builds publish this branch as a Preview
   "main": "./staging/worker.mjs",
   "previews": {},

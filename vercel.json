@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "npm run build",
+  "buildCommand": "rm -rf .next out && npm run build",
   "outputDirectory": "out",
   "rewrites": [
     {
