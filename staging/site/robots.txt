@@ -1,0 +1,9 @@
+User-Agent: *
+Allow: /
+Disallow: /admin
+Disallow: /checkout
+Disallow: /success
+Disallow: /favorites
+Disallow: /track
+
+Sitemap: https://sushi-banito-git-staging-phase-2-sushi-banito.vercel.app/sitemap.xml

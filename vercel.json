@@ -1,7 +1,7 @@
 {
   "framework": null,
-  "buildCommand": "rm -rf .next out && npm run build",
-  "outputDirectory": "out",
+  "buildCommand": "echo prebuilt from 386235f",
+  "outputDirectory": "staging/site",
   "rewrites": [
     {
       "source": "/rest/v1/:path*",
@@ -77,5 +77,6 @@
         }
       ]
     }
-  ]
+  ],
+  "installCommand": "echo none"
 }
