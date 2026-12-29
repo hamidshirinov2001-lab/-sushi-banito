@@ -1,4 +1,7 @@
 {
+  "git": {
+    "deploymentEnabled": false
+  },
   "framework": null,
   "buildCommand": "echo prebuilt from d248681",
   "outputDirectory": "staging/site",
