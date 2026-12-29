@@ -39,6 +39,7 @@ export function BottomNav() {
     <>
     {/* one-tap path to checkout once something is in the cart */}
     {showBar && (
+      <div role="region" aria-label="Səbət xülasəsi" className="contents">
       <Link
         href="/checkout"
         className="pb-safe-bar fixed inset-x-3 bottom-[68px] z-50 flex items-center justify-between gap-3 rounded-2xl bg-sushi px-4 py-3 text-sm font-semibold text-ink shadow-glow active:scale-[0.98] md:hidden"
@@ -46,6 +47,7 @@ export function BottomNav() {
         <span>{count} məhsul · {money(totals.subtotal)}</span>
         <span>Sifarişi rəsmiləşdir →</span>
       </Link>
+      </div>
     )}
     <nav aria-label="Əsas naviqasiya" className="pb-safe fixed inset-x-0 bottom-0 z-50 border-t border-ivory/10 bg-ink/90 backdrop-blur-xl md:hidden">
       <div className="grid grid-cols-5">

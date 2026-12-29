@@ -18,7 +18,7 @@ export default function SuccessPage() {
     return (
       <div className="container-x grid min-h-[70vh] place-items-center pt-28 text-center">
         <div>
-          <p className="font-display text-3xl">Aktiv sifariş yoxdur</p>
+          <h1 className="font-display text-3xl">Aktiv sifariş yoxdur</h1>
           <Link href="/menu" className="btn-primary mt-6">{t.nav.menu}</Link>
         </div>
       </div>

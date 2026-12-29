@@ -1,7 +1,7 @@
 import type { CheckoutForm, DeliveryZone, Branch } from './types';
 
 export const PAYMENT_LABEL = { cash: 'Nağd', card: 'Kartla (kuryerə)', online: 'Onlayn köçürmə' } as const;
-import type { LineView, Totals } from './pricing';
+import { piecesText, type LineView, type Totals } from './pricing';
 import { moneyText, WHATSAPP_NUMBER } from './format';
 
 export function buildOrderMessage(opts: {
@@ -32,7 +32,7 @@ export function buildOrderMessage(opts: {
     if (l.extra) l.extra.forEach((x) => L.push(`    • ${x.label}: ${x.value.replace('₼', 'AZN')}`));
   });
   L.push('');
-  L.push(`🔢 *Cəmi parça:* ${totals.pieces}`);
+  if (totals.pieces > 0) L.push(`🔢 *Cəmi parça:* ${piecesText(totals.pieces, totals.uncounted)}`);
   L.push(`🧾 *Məhsullar:* ${moneyText(totals.subtotal)}`);
   if (totals.discount > 0) L.push(`🏷 *Endirim${promoCode ? ` (${promoCode})` : ''}:* −${moneyText(totals.discount)}`);
   L.push(`🚚 *Çatdırılma:* ${totals.delivery === 0 ? 'Pulsuz' : moneyText(totals.delivery)}`);

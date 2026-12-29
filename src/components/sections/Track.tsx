@@ -6,6 +6,8 @@ import { motion } from 'framer-motion';
 import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { money, cx } from '@/lib/format';
 import { PAYMENT_LABEL } from '@/lib/whatsapp';
+import { piecesText, piecesUnknown } from '@/lib/pricing';
+import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
 import { siteConfig } from '@/data/site';
 
@@ -76,7 +78,10 @@ function CancelledNotice({ number }: { number?: number | null }) {
   );
 }
 
-const hm = (s?: string) => (s ? new Date(s).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit' }) : '');
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+/** the restaurant's clock, whatever the phone's time zone is */
+const BAKU = { timeZone: 'Asia/Baku' } as const;
+const hm = (s?: string) => (s ? new Date(s).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit', ...BAKU }) : '');
 
 function Lookup() {
   const router = useRouter();
@@ -88,9 +93,12 @@ function Lookup() {
     e.preventDefault();
     if (!isSupabaseConfigured) return;
     setBusy(true);
-    const { data } = await rpc<string>('track_lookup', { p_number: Number(no.replace(/\D/g, '')), p_phone: phone });
+    setErr(null);
+    const { data, error } = await rpc<string>('track_lookup', { p_number: Number(no.replace(/\D/g, '')), p_phone: phone });
     setBusy(false);
     if (data) router.replace(`/track?t=${data}`);
+    else if (error?.message.includes('rate_limited')) setErr('Çox cəhd oldu. Bir neçə dəqiqə sonra yenidən yoxlayın.');
+    else if (error) setErr('Bağlantı xətası. İnterneti yoxlayıb yenidən cəhd edin.');
     else setErr('Sifariş tapılmadı. Nömrəni və telefonu yoxlayın.');
   };
   return (
@@ -104,7 +112,7 @@ function Lookup() {
         <label className="label" htmlFor="tph">Telefon nömrəsi</label>
         <input id="tph" className="input" type="tel" inputMode="tel" placeholder="+994 50 000 00 00" value={phone} onChange={(e) => setPhone(e.target.value)} required />
       </div>
-      {err && <p className="text-sm text-red-300">{err}</p>}
+      {err && <p role="alert" className="text-sm text-red-300">{err}</p>}
       <button className="btn-primary w-full" disabled={busy}>{busy ? '…' : 'İzlə'}</button>
     </form>
   );
@@ -116,14 +124,24 @@ export function Track() {
   const [o, setO] = useState<Tracked | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading');
   const [updated, setUpdated] = useState<Date | null>(null);
+  const [stale, setStale] = useState(false);
   const last = useUI((s) => s.lastOrder);
+  const products = useCatalog((s) => s.products);
+  const uncounted = Boolean(o?.items?.some((i) => products.some((p) => p.name === i.name && piecesUnknown(p))));
   const mine = useUI((s) => s.orders.find((x) => x.token === token) ?? null);
 
   const load = useCallback(async () => {
     if (!isSupabaseConfigured || !token) return setState('missing');
+    // a link cut short in a chat is not a connection problem
+    if (!UUID.test(token)) return setState('missing');
     const { data, error } = await rpc<Tracked>('track_order', { p_token: token });
-    if (error) return setState('error');
+    if (error) {
+      // what is on the screen stays there
+      setStale(true);
+      return setState((s) => (s === 'ok' ? s : 'error'));
+    }
     if (!data) return setState('missing');
+    setStale(false);
     setO(data as Tracked);
     setUpdated(new Date());
     setState('ok');
@@ -144,7 +162,7 @@ export function Track() {
 
   // live updates every 15 s until the order is finished
   useEffect(() => {
-    if (!o || o.status === 'completed' || o.status === 'cancelled') return;
+    if (o ? o.status === 'completed' || o.status === 'cancelled' : state !== 'error') return;
     const id = setInterval(load, 15000);
     const vis = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', vis);
@@ -152,7 +170,7 @@ export function Track() {
       clearInterval(id);
       document.removeEventListener('visibilitychange', vis);
     };
-  }, [o, load]);
+  }, [o, load, state]);
 
   // an order from this device that no longer exists was deleted by the operator: same message as a cancellation
   if (token && state === 'missing' && mine) return <CancelledNotice number={mine.number} />;
@@ -168,8 +186,20 @@ export function Track() {
         <Lookup />
       </div>
     );
-  if (state === 'loading' || !o) return <div className="container-x pt-32"><div className="shimmer h-96 rounded-3xl" /></div>;
-  if (state === 'error') return <div className="container-x pt-32 text-center text-ivory-400">Bağlantı xətası. Səhifəni yeniləyin.</div>;
+  if (state === 'error' && !o)
+    return (
+      <div className="container-x pb-24 pt-28 md:pt-36">
+        <div role="alert" className="card mx-auto max-w-xl p-8 text-center md:p-10">
+          <h1 className="font-display text-3xl font-bold">Bağlantı yoxdur</h1>
+          <p className="mt-3 text-ivory-200">Sifarişin vəziyyətini yükləmək olmadı. İnternet qayıdanda səhifə özü yenilənəcək.</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <button type="button" onClick={load} className="btn-primary min-h-[48px]">Yenidən yoxla</button>
+            <a href={`tel:${siteConfig.phone}`} className="btn-ghost min-h-[48px]">{siteConfig.phoneDisplay}</a>
+          </div>
+        </div>
+      </div>
+    );
+  if (!o) return <div className="container-x pt-32" role="status" aria-label="Sifariş yüklənir"><div className="shimmer h-96 rounded-3xl" /></div>;
 
   if (o.status === 'cancelled') return <CancelledNotice number={o.order_number} />;
   const waiting = o.status === 'new';
@@ -244,7 +274,8 @@ export function Track() {
           )}
           <p className="mt-6 text-xs text-ivory-400">
             {o.status === 'completed' ? 'Son vəziyyət.' : 'Səhifə hər 15 saniyədə avtomatik yenilənir.'}
-            {updated && ` Son yoxlama: ${updated.toLocaleTimeString('az-AZ')}`}
+            {updated && ` Son yoxlama: ${updated.toLocaleTimeString('az-AZ', BAKU)}`}
+            {stale && <span role="status" className="mt-2 block font-medium text-sushi">İnternet bağlantısı kəsilib. Göstərilən vəziyyət son yoxlamadandır.</span>}
           </p>
         </section>
 
@@ -255,7 +286,7 @@ export function Track() {
             <img src="/brand/logo-square.jpg" alt="Sushi Banito" className="mx-auto h-16 w-16 rounded-xl" />
             <p className="mt-2 font-sans text-base font-extrabold tracking-wide">SUSHİ BANİTO</p>
             <p>{o.branch}</p>
-            <p>{new Date(o.created_at).toLocaleString('az-AZ')}</p>
+            <p>{new Date(o.created_at).toLocaleString('az-AZ', BAKU)}</p>
             <p className="mt-1 font-sans text-lg font-bold">QƏBZ №{o.order_number}</p>
           </div>
           <div className="my-3 border-t border-dashed border-ink/30" />
@@ -276,7 +307,7 @@ export function Track() {
           {Number(o.discount) > 0 && <div className="flex justify-between"><span>Endirim{o.promo_code ? ` (${o.promo_code})` : ''}</span><span>−{money(Number(o.discount))}</span></div>}
           <div className="flex justify-between"><span>Çatdırılma</span><span>{Number(o.delivery_fee) ? money(Number(o.delivery_fee)) : 'Pulsuz'}</span></div>
           <div className="mt-2 flex justify-between font-sans text-lg font-extrabold"><span>YEKUN</span><span>{money(Number(o.total))}</span></div>
-          {o.pieces > 0 && <p className="mt-1 text-[11px] text-ink/60">Cəmi parça: {o.pieces}</p>}
+          {o.pieces > 0 && <p className="mt-1 text-[11px] text-ink/60">Cəmi parça: {piecesText(o.pieces, uncounted)}</p>}
           <div className="my-3 border-t border-dashed border-ink/30" />
           <p className="text-center text-[11px]">Təşəkkür edirik! · sushi-banito · +994 51 975 90 38</p>
         </section>

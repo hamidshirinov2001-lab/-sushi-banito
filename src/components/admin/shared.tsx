@@ -96,7 +96,8 @@ export const download = (name: string, text: string) => {
   a.click();
 };
 
-export const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+/** the calendar day in Baku ("YYYY-MM-DD"), also between midnight and 04:00, when the UTC day is still the one before */
+export const isoDay = (d: Date) => d.toLocaleDateString('en-CA', { timeZone: 'Asia/Baku', year: 'numeric', month: '2-digit', day: '2-digit' });
 export const daysAgo = (n: number) => {
   const d = new Date();
   d.setDate(d.getDate() - n);

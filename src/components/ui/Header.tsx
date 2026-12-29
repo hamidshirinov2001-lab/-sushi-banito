@@ -47,15 +47,15 @@ export function Header() {
       )}
     >
       <div className="container-x flex items-center justify-between">
-        <Link href="/">
-          <Logo />
+        <Link href="/" className="shrink-0">
+          <Logo tight={Boolean(mounted && activeTrack)} />
         </Link>
-        <nav className="hidden items-center gap-8 md:flex">
+        <nav className="hidden items-center gap-5 md:flex lg:gap-8">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={cx('whitespace-nowrap text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi', l.wide && 'hidden xl:inline')}
+              className={cx('min-h-[44px] items-center whitespace-nowrap text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi', l.wide ? 'hidden xl:inline-flex' : 'inline-flex')}
             >
               {l.label}
             </Link>
@@ -76,7 +76,7 @@ export function Header() {
           <a href="tel:+994519759038" className="hidden rounded-full border border-ivory/10 px-4 py-2.5 whitespace-nowrap text-sm text-ivory-200 transition hover:border-ivory/40 xl:block">
             +994 51 975 90 38
           </a>
-          <button onClick={() => setCartOpen(true)} className="btn-primary !px-5 !py-2.5">
+          <button onClick={() => setCartOpen(true)} className="btn-primary !px-5 !py-2.5 max-[379px]:!px-3.5">
             <span>{t.nav.cart}</span>
             <motion.span key={mounted ? count : 0} initial={{ scale: 1.6 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 500, damping: 14 }} className="grid h-6 min-w-6 place-items-center rounded-full bg-ink px-1.5 text-xs text-sushi">{mounted ? count : 0}</motion.span>
           </button>

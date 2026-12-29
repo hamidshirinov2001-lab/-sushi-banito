@@ -150,7 +150,7 @@ export function Builder() {
     <div className="container-x pb-32 pt-24 md:pb-10 md:pt-28">
       <div className="mb-6 flex flex-col justify-between gap-2 md:flex-row md:items-end">
         <div>
-          <p className="eyebrow mb-2">3D Sushi Builder</p>
+          <p className="eyebrow mb-2">3D sushi qutusu</p>
           <h1 className="h-display text-4xl md:text-5xl">{t.builder.title}</h1>
         </div>
         <p className="max-w-md text-sm text-ivory-400">{t.builder.sub}</p>
@@ -158,7 +158,7 @@ export function Builder() {
 
       <div className="grid grid-cols-1 gap-4 lg:h-[calc(100vh-220px)] lg:min-h-[620px] lg:grid-cols-[300px_1fr_330px]">
         {/* LEFT – product menu */}
-        <aside className="card order-2 flex min-h-0 min-w-0 flex-col p-4 lg:order-1">
+        <aside aria-label="Rol seçimi" className="card order-2 flex min-h-0 min-w-0 flex-col p-4 lg:order-1">
           <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-3 lg:flex-wrap">
             {builderCats.map((c) => (
               <button key={c.id} onClick={() => setCat(c.id)} className={cx('chip !px-3 !py-1.5 text-xs', cat === c.id && 'chip-active')}>{c.name}</button>
@@ -206,7 +206,7 @@ export function Builder() {
         </div>
 
         {/* RIGHT – summary (desktop) */}
-        <aside className="card order-3 hidden min-h-0 p-5 lg:block">{Summary}</aside>
+        <aside aria-label="Sifariş xülasəsi" className="card order-3 hidden min-h-0 p-5 lg:block">{Summary}</aside>
       </div>
 
       {/* mobile sticky summary */}

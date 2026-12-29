@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
+import { privateMeta } from '@/lib/seo';
 import { Checkout } from '@/components/sections/Checkout';
 
-export const metadata: Metadata = { title: 'Sifarişin rəsmiləşdirilməsi', robots: { index: false } };
+export const metadata = privateMeta('Sifarişin rəsmiləşdirilməsi');
 
 export default function CheckoutPage() {
   return <Checkout />;

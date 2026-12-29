@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
+import { privateMeta } from '@/lib/seo';
 import { Suspense } from 'react';
 import { MenuView } from '@/components/sections/MenuView';
 
-export const metadata: Metadata = { title: 'Seçilmişlər', robots: { index: false } };
+export const metadata = privateMeta('Seçilmişlər');
 
 export default function FavoritesPage() {
   return (
