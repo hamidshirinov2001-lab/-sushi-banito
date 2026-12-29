@@ -6,6 +6,7 @@ import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
 import { CartDrawer } from './CartDrawer';
 import { QuickView } from './QuickView';
+import { useThemeSync } from '@/lib/theme';
 
 function Toast() {
   const toast = useUI((s) => s.toast);
@@ -38,6 +39,7 @@ function Toast() {
 export function Providers({ children }: { children: React.ReactNode }) {
   const load = useCatalog((s) => s.load);
   const pathname = usePathname();
+  useThemeSync(pathname);
   const isAdmin = pathname?.startsWith('/admin');
   useEffect(() => {
     load();

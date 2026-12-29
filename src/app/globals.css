@@ -7,22 +7,39 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --ink: #141516;
-  --ivory: #ffffff;
-  --sushi: #f67626;
-  --shu: #900000;
-  --leaf: #85c868;
+/* ---------- themes ----------
+ * Dark is the original look. Light ("Plate") is used on the menu and ordering pages. The attribute sits on <html>
+ * (set before the first paint by the script in layout.tsx) and can also pin one block, e.g. the footer, to dark. */
+:root, [data-theme='dark'] {
+  --c-ink: 20 21 22; --c-ink-900: 13 14 15; --c-ink-800: 27 29 32; --c-ink-700: 36 38 42; --c-ink-600: 48 51 58;
+  --c-ivory: 255 255 255; --c-ivory-200: 241 236 230; --c-ivory-400: 185 180 174;
+  --c-sushi: 246 118 38; --c-sushi-300: 255 162 102; --c-leaf: 133 200 104; --c-kin: 201 163 91;
+  --glow: 0 0 40px -8px rgba(246, 118, 38, 0.55);
+  --glow-touch: 0 6px 18px -8px rgba(246, 118, 38, 0.45);
+  --plate: #25282b; --plate-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
+  --rim-red: #c63a34; --rim-green: #5e9e43; --rim-orange: #f67626; --rim-neutral: #7d7a75;
   color-scheme: dark;
 }
+[data-theme='light'] {
+  --c-ink: 252 250 247; --c-ink-900: 243 239 233; --c-ink-800: 255 255 255; --c-ink-700: 246 242 236; --c-ink-600: 235 229 220;
+  --c-ivory: 26 28 30; --c-ivory-200: 58 61 64; --c-ivory-400: 92 95 97;
+  --c-sushi: 144 0 0; --c-sushi-300: 112 0 0; --c-leaf: 55 107 36; --c-kin: 122 90 28;
+  --glow: none; --glow-touch: none;
+  --plate: #f1eee9; --plate-shadow: 0 6px 14px -8px rgba(26, 28, 30, 0.28);
+  --rim-red: #900000; --rim-green: #5e9e43; --rim-orange: #f67626; --rim-neutral: #b4aea5;
+  color-scheme: light;
+}
+/* status colours picked for dark backgrounds, in a tone that is readable on light ones */
+[data-theme='light'] :is(.text-red-300, .text-red-200) { color: #900000; }
+[data-theme='light'] :is(.text-emerald-300, .text-emerald-400) { color: #1c6b3c; }
 
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 body {
-  background: var(--ink);
-  color: var(--ivory);
+  background: rgb(var(--c-ink));
+  color: rgb(var(--c-ivory));
   font-feature-settings: 'ss01', 'cv11';
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
@@ -49,7 +66,8 @@ body::before {
   html { scroll-behavior: auto; }
 }
 
-::selection { background: var(--sushi); color: var(--ink); }
+::selection { background: rgb(var(--c-sushi)); color: rgb(var(--c-ink)); }
+[data-theme='light'] body::before { display: none; }
 
 @layer components {
   /* a 44×44 px tap area around a smaller round control (Apple HIG / WCAG 2.5.5), without changing how it looks */
@@ -64,7 +82,7 @@ body::before {
   .btn { @apply whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold transition duration-150 ease-out active:scale-[0.96] active:duration-75 disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-primary { @apply btn bg-sushi text-ink shadow-glow hover:bg-sushi-300; }
   .btn-ghost { @apply btn border border-ivory/20 text-ivory hover:border-ivory/60 hover:bg-ivory/5; }
-  .btn-red { @apply btn bg-shu text-ivory hover:bg-shu-600; }
+  .btn-red { @apply btn bg-shu text-white hover:bg-shu-600; }
   .card { @apply rounded-3xl border border-ivory/[0.07] bg-gradient-to-b from-ink-700/80 to-ink-800/80; }
   .input { @apply w-full rounded-2xl border border-ivory/10 bg-ink-800 px-4 py-3.5 text-[15px] text-ivory outline-none transition placeholder:text-ivory-400/60 focus:border-sushi/70 focus:ring-2 focus:ring-sushi/20; }
   .label { @apply mb-1.5 block text-xs font-medium uppercase tracking-wider text-ivory-400; }
@@ -103,7 +121,7 @@ body::before {
 }
 
 /* visible keyboard focus everywhere (mouse clicks keep the clean look) */
-:focus-visible { outline: 2px solid #F67626; outline-offset: 3px; border-radius: 6px; }
+:focus-visible { outline: 2px solid rgb(var(--c-sushi)); outline-offset: 3px; border-radius: 6px; }
 .input:focus-visible { outline: none; }
 .pb-safe-bar { margin-bottom: env(safe-area-inset-bottom); }
 /* buttons: clear press feedback */
@@ -124,9 +142,9 @@ html { scroll-behavior: smooth; }
     backdrop-filter: none !important;
   }
   /* without the blur, sticky bars get a near-solid background so text stays readable */
-  header.backdrop-blur-xl, nav.backdrop-blur-xl, .sticky.backdrop-blur-xl { background-color: rgb(20 21 22 / 0.96) !important; }
+  header.backdrop-blur-xl, nav.backdrop-blur-xl, .sticky.backdrop-blur-xl { background-color: rgb(var(--c-ink) / 0.97) !important; }
   /* large glows are re-rasterised as cards scroll in; a softer shadow looks the same at phone size */
-  .shadow-glow { box-shadow: 0 6px 18px -8px rgba(246, 118, 38, 0.45); }
+  .shadow-glow { box-shadow: var(--glow-touch); }
   /* no 300 ms double-tap wait on taps */
   a, button, [role='button'], input, select, textarea, label { touch-action: manipulation; }
   /* iOS zooms into inputs with text under 16px */
@@ -137,6 +155,10 @@ html { scroll-behavior: smooth; }
 /* scrolling inside drawers and sheets must not scroll the page behind them */
 [role='dialog'], .overscroll-contain { overscroll-behavior: contain; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.cv-plate { content-visibility: auto; contain-intrinsic-size: auto 211px; }
+@media (min-width: 768px) { .cv-plate { contain-intrinsic-size: auto 260px; } }
+[data-theme='light'] .input::placeholder { color: rgb(var(--c-ivory-400)); }
+[data-theme='light'] .shimmer { background-image: linear-gradient(100deg, rgba(0,0,0,.03) 20%, rgba(0,0,0,.08) 40%, rgba(0,0,0,.03) 60%); }
 .menu-fade { animation: fade-up 0.28s ease-out both; }
 /* card tilt only where there is a mouse; on phones every card would otherwise be its own 3D layer */
 @media (hover: hover) {

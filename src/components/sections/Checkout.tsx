@@ -245,7 +245,7 @@ export function Checkout() {
   return (
     <div className="container-x pb-32 pt-28 md:pt-36">
       <p className="eyebrow mb-3">Checkout</p>
-      <h1 className="h-display mb-10 text-4xl md:text-6xl">{t.checkout.title}</h1>
+      <h1 className="h-display mb-10 text-[clamp(1.4rem,7.4vw,2.25rem)] md:text-6xl">{t.checkout.title}</h1>
       <form onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_420px]">
         <div className="space-y-6">
           <section className="card grid gap-4 p-6 md:grid-cols-2 md:p-8">
@@ -346,7 +346,7 @@ export function Checkout() {
             </>
           ) : (
             <>
-              <button type="submit" disabled={busy || belowMin} className="btn w-full bg-[#25D366] !py-4 text-base text-ink hover:bg-[#2ee077]">
+              <button type="submit" disabled={busy || belowMin} className="btn w-full bg-[#25D366] !py-4 text-base text-[#141516] hover:bg-[#2ee077]">
                 {busy ? t.checkout.sending : t.checkout.submit}
               </button>
               <p className="text-center text-xs text-ivory-400">{t.checkout.noDb}</p>

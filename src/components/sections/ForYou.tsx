@@ -6,6 +6,7 @@ import { useCatalog } from '@/store/catalog';
 import { useCart } from '@/store/cart';
 import { ProductImage } from '@/components/ui/ProductImage';
 import { money } from '@/lib/format';
+import { unitPrice } from '@/lib/pricing';
 import { reorder } from './MyOrders';
 
 /**
@@ -41,7 +42,7 @@ export function ForYou() {
   const last = orders[0];
 
   return (
-    <section className="mb-12" aria-labelledby="for-you">
+    <section className="mt-14" aria-labelledby="for-you">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="eyebrow mb-2">Sizin üçün</p>
@@ -74,7 +75,7 @@ export function ForYou() {
               <p className="line-clamp-1 px-3 pt-2 text-sm font-semibold">{p.name}</p>
             </button>
             <div className="flex items-center justify-between px-3 pb-3 pt-1">
-              <span className="text-sm text-ivory-200">{p.price ? money(p.price) : '—'}</span>
+              <span className="text-sm text-ivory-200">{p.price ? money(unitPrice(p)) : '—'}</span>
               <button
                 className="hit-lg grid h-8 w-8 place-items-center rounded-full bg-sushi text-ink transition active:scale-90"
                 aria-label={`${p.name} səbətə əlavə et`}

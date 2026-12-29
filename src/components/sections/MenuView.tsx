@@ -1,19 +1,29 @@
 'use client';
-import { ForYou } from './ForYou';
-import { useEffect, useMemo, useState } from 'react';
-import { Suspense } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
 import { useT } from '@/i18n';
-import { categories } from '@/data/categories';
+import { categories, categoryById } from '@/data/categories';
 import { unitPrice } from '@/lib/pricing';
+import { HOT_ROLLS, inTab, isDiscounted, isHotRoll } from '@/lib/menu';
 import { cx } from '@/lib/format';
 import { ProductCard } from '@/components/ui/ProductCard';
+import { hasPhoto } from '@/components/ui/ProductImage';
+import { CategoryTabs } from '@/components/ui/CategoryTabs';
+import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { EmptyBox } from '@/components/ui/bits';
-import type { CategoryId } from '@/lib/types';
+import type { Product } from '@/lib/types';
+import { ForYou } from './ForYou';
 
 type Sort = 'default' | 'priceAsc' | 'priceDesc' | 'pieces';
+
+const PRICES: { id: string; label: string; ok: (n: number) => boolean }[] = [
+  { id: 'low', label: '10 ₼-dək', ok: (n) => n < 10 },
+  { id: 'mid', label: '10–30 ₼', ok: (n) => n >= 10 && n <= 30 },
+  { id: 'high', label: '30 ₼-dən çox', ok: (n) => n > 30 },
+];
+const TAB_LABEL: Record<string, string> = { sets: 'Setlər' };
 
 export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean }) {
   const t = useT();
@@ -23,108 +33,172 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
   const recent = useUI((s) => s.recent);
   const byId = useCatalog((s) => s.byId);
   // the full menu is rendered into the static HTML; the URL (?cat=, ?q=) is applied right after load by <UrlSync>
-  const [cat, setCat] = useState<CategoryId | 'all'>('all');
+  const [cat, setCat] = useState('all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('default');
   const [onlyBest, setOnlyBest] = useState(false);
+  const [onlyOffers, setOnlyOffers] = useState(false);
+  const [onlyNew, setOnlyNew] = useState(false);
+  const [price, setPrice] = useState<string | null>(null);
+  const [panel, setPanel] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const cats = categories.filter((c) => c.inMenu && products.some((p) => p.category === c.id));
+  const base = useMemo(() => (favoritesOnly ? products.filter((p) => favorites.includes(p.id)) : products), [products, favorites, favoritesOnly]);
+
+  const tabs = useMemo(() => {
+    const out = [{ id: 'all', label: 'Hamısı' }];
+    for (const c of categories) {
+      if (!c.inMenu || !base.some((p) => p.category === c.id)) continue;
+      out.push({ id: c.id, label: TAB_LABEL[c.id] ?? c.name });
+      if (c.id === 'rolls' && base.some(isHotRoll)) out.push({ id: HOT_ROLLS, label: 'İsti rollar' });
+    }
+    return out;
+  }, [base]);
+
+  // these two filters appear once the catalogue has such products
+  const hasOffers = products.some(isDiscounted);
+  const hasNew = products.some((p) => p.badges.includes('new'));
 
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    let l = products.filter(
+    const needle = q.trim().toLocaleLowerCase('az');
+    const has = (s: string) => s.toLocaleLowerCase('az').includes(needle) || s.toLowerCase().includes(q.trim().toLowerCase());
+    const band = PRICES.find((b) => b.id === price);
+    const l = base.filter(
       (p) =>
-        (favoritesOnly ? favorites.includes(p.id) : true) &&
-        (cat === 'all' || p.category === cat) &&
+        inTab(p, cat) &&
         (!onlyBest || p.isBestseller) &&
-        (!needle || p.name.toLowerCase().includes(needle) || p.description.toLowerCase().includes(needle) || p.ingredients.some((i) => i.toLowerCase().includes(needle)))
+        (!onlyOffers || isDiscounted(p)) &&
+        (!onlyNew || p.badges.includes('new')) &&
+        (!band || band.ok(unitPrice(p))) &&
+        (!needle || has(p.name) || has(p.description) || p.ingredients.some(has))
     );
-    if (sort === 'priceAsc') l = [...l].sort((a, b) => unitPrice(a) - unitPrice(b));
-    if (sort === 'priceDesc') l = [...l].sort((a, b) => unitPrice(b) - unitPrice(a));
-    if (sort === 'pieces') l = [...l].sort((a, b) => b.pieces - a.pieces);
+    if (sort === 'priceAsc') l.sort((a, b) => unitPrice(a) - unitPrice(b));
+    if (sort === 'priceDesc') l.sort((a, b) => unitPrice(b) - unitPrice(a));
+    if (sort === 'pieces') l.sort((a, b) => b.pieces - a.pieces);
     return l;
-  }, [products, cat, q, sort, onlyBest, favoritesOnly, favorites]);
+  }, [base, cat, q, sort, onlyBest, onlyOffers, onlyNew, price]);
 
-  const pick = (c: CategoryId | 'all') => {
+  const pick = (c: string) => {
     setCat(c);
     if (!favoritesOnly) router.replace(c === 'all' ? '/menu' : `/menu?cat=${c}`, { scroll: false });
+    // further down the page the new list starts at its first product, not somewhere in the middle
+    const y = (top.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 118;
+    if (window.scrollY > y) window.scrollTo({ top: y, behavior: 'instant' });
+  };
+  const reset = () => {
+    setOnlyBest(false);
+    setOnlyOffers(false);
+    setOnlyNew(false);
+    setPrice(null);
   };
 
-  // no product carries the bestseller flag here: say so and offer the way out, instead of a generic "nothing found"
-  const noBest = onlyBest && !favoritesOnly && !q.trim();
-
+  const active = Number(onlyBest) + Number(onlyOffers) + Number(onlyNew) + Number(price !== null) + Number(sort !== 'default');
+  // the whole menu in its usual order is divided by category; a filtered, sorted or searched list is one grid
+  const grouped = cat === 'all' && sort === 'default' && !q.trim();
+  const groups: [string, Product[]][] = grouped ? [...new Set(list.map((p) => p.category))].sort((a, b) => categoryById[a].sort - categoryById[b].sort).map((c) => [c, list.filter((p) => p.category === c)]) : [['', list]];
   const recentItems = recent.map((id) => byId[id]).filter(Boolean).slice(0, 6);
+  const noBest = onlyBest && !favoritesOnly && !q.trim() && !onlyOffers && !onlyNew && !price;
+  let shown = 0;
+
+  const chip = (on: boolean) => cx('chip min-h-[44px]', on && 'chip-active');
+  const search = (
+    <label className="relative block min-w-0 flex-1 md:w-60 md:flex-none">
+      <span className="sr-only">{t.common.search}</span>
+      <svg aria-hidden viewBox="0 0 24 24" className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ivory-400" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+      <input type="search" enterKeyHint="search" className="input h-11 !rounded-full !py-0 !pl-11 !pr-4" placeholder={t.common.search} value={q} onChange={(e) => setQ(e.target.value)} />
+    </label>
+  );
 
   return (
-    <div className="container-x pt-28 md:pt-36">
+    <div className="mx-auto w-full max-w-[1320px] px-4 pt-[84px] md:px-8 md:pt-[104px]">
       <Suspense fallback={null}>
         <UrlSync onCat={setCat} onQuery={setQ} />
       </Suspense>
-      <div className="relative mb-10">
-        <span aria-hidden className="pointer-events-none absolute -top-8 left-0 font-jp text-8xl text-ivory/[0.04]">{favoritesOnly ? '好き' : '品書き'}</span>
-        <p className="eyebrow mb-3">{favoritesOnly ? t.nav.favorites : 'Sushi Banito'}</p>
-        <h1 className="h-display text-5xl md:text-7xl">{favoritesOnly ? 'Seçilmişlər' : 'Menyu'}</h1>
+
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-[26px] font-extrabold leading-[44px] tracking-[-0.01em] md:text-4xl">{favoritesOnly ? 'Seçilmişlər' : 'Menyu'}</h1>
+        <ThemeToggle className="grid md:hidden" />
+      </div>
+      <div className="mt-2 flex items-center gap-2 md:absolute md:right-[max(2rem,calc((100vw-1320px)/2+2rem))] md:top-[104px] md:mt-0">
+        {search}
+        <button type="button" onClick={() => setPanel((v) => !v)} aria-expanded={panel} aria-controls="menu-filters" className={cx('flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium', active ? 'border-sushi text-sushi' : 'border-ivory/15 text-ivory-200')}>
+          Filtr{active > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-sushi px-1 text-xs font-semibold text-ink">{active}</span>}
+        </button>
       </div>
 
-      {!favoritesOnly && <ForYou />}
+      <div className="sticky top-[67px] z-30 -mx-4 mt-1 border-b border-ivory/10 bg-ink px-4 md:-mx-8 md:mt-3 md:px-8">
+        <CategoryTabs tabs={tabs} value={cat} onChange={pick} label="Menyu bölmələri" />
+      </div>
 
-      {/* controls */}
-      <div className="sticky top-[68px] z-30 -mx-5 mb-8 border-b border-ivory/5 bg-ink/85 px-5 py-4 backdrop-blur-xl md:top-[72px] md:mx-0 md:rounded-2xl md:border md:px-4">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative md:w-72">
-            <input className="input !rounded-full !py-2.5 pl-10" placeholder={t.common.search} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t.common.search} />
-            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-ivory-400">⌕</span>
-          </div>
-          <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto">
-            <button className={cx('chip', cat === 'all' && 'chip-active')} onClick={() => pick('all')}>Hamısı</button>
-            {cats.map((c) => (
-              <button key={c.id} className={cx('chip', cat === c.id && 'chip-active')} onClick={() => pick(c.id)}>
-                {c.name}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-2">
-            <button className={cx('chip', onlyBest && 'chip-active')} onClick={() => setOnlyBest((v) => !v)}>★ Bestseller</button>
-            <select className="input !w-auto !rounded-full !py-2 text-sm" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sırala">
-              <option value="default">{t.sort.default}</option>
-              <option value="priceAsc">{t.sort.priceAsc}</option>
-              <option value="priceDesc">{t.sort.priceDesc}</option>
-              <option value="pieces">{t.sort.pieces}</option>
-            </select>
-          </div>
+      {panel && (
+        <div id="menu-filters" className="flex flex-wrap items-center gap-2 border-b border-ivory/10 py-3">
+          <button type="button" aria-pressed={onlyBest} className={chip(onlyBest)} onClick={() => setOnlyBest((v) => !v)}>★ Bestseller</button>
+          {hasOffers && <button type="button" aria-pressed={onlyOffers} className={chip(onlyOffers)} onClick={() => setOnlyOffers((v) => !v)}>Endirimli</button>}
+          {hasNew && <button type="button" aria-pressed={onlyNew} className={chip(onlyNew)} onClick={() => setOnlyNew((v) => !v)}>Yeni</button>}
+          {PRICES.map((b) => (
+            <button type="button" key={b.id} aria-pressed={price === b.id} className={chip(price === b.id)} onClick={() => setPrice((v) => (v === b.id ? null : b.id))}>{b.label}</button>
+          ))}
+          <select className="input h-11 !w-auto !rounded-full !py-0 text-sm" value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sırala">
+            <option value="default">{t.sort.default}</option>
+            <option value="priceAsc">{t.sort.priceAsc}</option>
+            <option value="priceDesc">{t.sort.priceDesc}</option>
+            <option value="pieces">{t.sort.pieces}</option>
+          </select>
+          {active > 0 && <button type="button" className="min-h-[44px] px-2 text-sm font-semibold text-sushi underline underline-offset-4" onClick={() => { reset(); setSort('default'); }}>Sıfırla</button>}
         </div>
-      </div>
+      )}
+
+      <div ref={top} />
+      {list.length > 0 && (
+        <p className="pt-2.5 text-[13px] text-ivory-400" role="status">
+          {list.length} məhsul{list.some((p) => !hasPhoto(p)) && '. Fotosu olmayanlar illüstrasiyadır.'}
+        </p>
+      )}
 
       {mounted && list.length === 0 ? (
         noBest ? (
           <EmptyBox title="Bestseller hələ seçilməyib" sub={cat === 'all' ? 'Bütün menyuya baxıb seçim edə bilərsiniz.' : 'Bu kateqoriyada bestseller yoxdur. Kateqoriyanın bütün məhsullarına baxın.'}>
-            <button className="btn-ghost mt-6 min-h-[44px]" onClick={() => setOnlyBest(false)}>{cat === 'all' ? 'Bütün menyunu göstər' : 'Hamısını göstər'}</button>
+            <button type="button" className="btn-ghost mt-6 min-h-[44px]" onClick={() => setOnlyBest(false)}>{cat === 'all' ? 'Bütün menyunu göstər' : 'Hamısını göstər'}</button>
           </EmptyBox>
+        ) : favoritesOnly && !base.length ? (
+          <EmptyBox title="Hələ seçilmiş məhsul yoxdur" sub="Məhsul kartındakı ♡ düyməsinə basın." />
         ) : (
-        <EmptyBox title={favoritesOnly ? 'Hələ seçilmiş məhsul yoxdur' : 'Heç nə tapılmadı'} sub={favoritesOnly ? 'Məhsul kartındakı ♡ düyməsinə basın.' : 'Axtarışı və ya filtri dəyişin.'} />
+          <EmptyBox title="Heç nə tapılmadı" sub="Axtarışı və ya filtri dəyişin.">
+            <button type="button" className="btn-ghost mt-6 min-h-[44px]" onClick={() => { reset(); setQ(''); }}>Axtarışı və filtri təmizlə</button>
+          </EmptyBox>
         )
       ) : (
-        // plain grid: animating the layout of ~70 cards on every filter tap blocked phones for ~0.2 s
-        <div key={`${cat}-${onlyBest}-${sort}`} className="menu-fade grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-          {list.map((p, i) => (
-            <div key={p.id} className={i < 4 ? undefined : 'cv-auto'}>
-              {/* the first row is the LCP: load those images at once, the rest lazily */}
-              <ProductCard product={p} priority={i < 4} />
+        groups.map(([c, items], g) => (
+          <section key={c || `${cat}-${sort}`} aria-label={c ? categoryById[c].name : undefined} className={cx(!grouped && 'menu-fade')}>
+            {c && <h2 className={cx('font-display text-lg font-extrabold md:text-2xl', g ? 'mt-9' : 'mt-2')}>{categoryById[c].name}</h2>}
+            <div className="mt-3 grid grid-cols-2 gap-x-3.5 gap-y-4 sm:grid-cols-3 md:gap-x-8 md:gap-y-9 lg:grid-cols-4 xl:grid-cols-5">
+              {items.map((p) => {
+                const i = shown++;
+                return (
+                  <div key={p.id} className={i < 6 ? undefined : 'cv-plate'}>
+                    {/* the first row is on screen at once: load those images first, the rest when they come near */}
+                    <ProductCard product={p} priority={i < 4} />
+                  </div>
+                );
+              })}
             </div>
-          ))}
-        </div>
+          </section>
+        ))
       )}
 
+      {/* below the list, so a returning visitor also sees the first product straight away */}
+      {!favoritesOnly && <ForYou />}
+
       {mounted && !favoritesOnly && recentItems.length > 0 && (
-        <div className="mt-20">
-          <p className="eyebrow mb-6">Son baxdıqlarınız</p>
+        <div className="mt-14">
+          <p className="mb-4 font-display text-lg font-extrabold">Son baxdıqlarınız</p>
           <div className="no-scrollbar flex gap-3 overflow-x-auto">
             {recentItems.map((p) => (
-              <button key={p.id} onClick={() => useUI.getState().openQuickView(p.id)} className="chip shrink-0">
+              <button key={p.id} type="button" onClick={() => useUI.getState().openQuickView(p.id)} className="chip min-h-[44px] shrink-0">
                 {p.name}
               </button>
             ))}
@@ -136,11 +210,10 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
 }
 
 /** Reads ?cat= and ?q= after hydration (and on later in-page link changes) without blocking static rendering. */
-function UrlSync({ onCat, onQuery }: { onCat: (c: CategoryId | 'all') => void; onQuery: (q: string) => void }) {
+function UrlSync({ onCat, onQuery }: { onCat: (c: string) => void; onQuery: (q: string) => void }) {
   const params = useSearchParams();
   useEffect(() => {
-    const c = params.get('cat') as CategoryId | null;
-    onCat(c || 'all');
+    onCat(params.get('cat') || 'all');
     const q = params.get('q');
     if (q) onQuery(q);
     // eslint-disable-next-line react-hooks/exhaustive-deps

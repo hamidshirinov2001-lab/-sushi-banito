@@ -1,95 +1,86 @@
 'use client';
-import { playSound } from '@/lib/sound';
 import { useRef } from 'react';
-import type { Product } from '@/lib/types';
+import { playSound } from '@/lib/sound';
+import type { BadgeId, Product } from '@/lib/types';
 import { useCart } from '@/store/cart';
 import { useUI } from '@/store/ui';
 import { useT } from '@/i18n';
-import { cx } from '@/lib/format';
-import { ProductImage } from './ProductImage';
-import { Badge, Price } from './bits';
+import { cx, money, SHOW_PLACEHOLDER_BADGES } from '@/lib/format';
+import { unitPrice } from '@/lib/pricing';
+import { isDiscounted } from '@/lib/menu';
+import { Badge } from './bits';
+import { Plate } from './Plate';
 
-export function ProductCard({ product, large, priority }: { product: Product; large?: boolean; priority?: boolean }) {
+/** Badges come from the product's own data; none is guessed. */
+export const badgesOf = (p: Product): BadgeId[] => [...new Set<BadgeId>([...(p.isBestseller ? (['bestseller'] as const) : []), ...p.badges])];
+
+/** Discount in whole percent, only when a lower promotional price is stored for the product. */
+export const discountOf = (p: Product) => (isDiscounted(p) ? Math.round((1 - p.promoPrice! / p.price) * 100) : 0);
+
+export function ProductCard({ product, priority }: { product: Product; priority?: boolean }) {
   const t = useT();
-  const add = useCart((s) => s.addProduct);
-  // selectors (not the whole store): a toast or cart change must not re-render every card on the page
-  const notify = useUI((s) => s.notify);
-  const openQuickView = useUI((s) => s.openQuickView);
-  const toggleFavorite = useUI((s) => s.toggleFavorite);
+  // selectors, not whole stores: a change in the cart re-renders only the card it is about
+  const line = useCart((s) => s.lines.find((l) => l.type === 'product' && l.productId === product.id));
   const fav = useUI((s) => s.favorites.includes(product.id));
-  const ref = useRef<HTMLDivElement>(null);
+  const { openQuickView, toggleFavorite, notify } = useUI.getState();
+  const addedAt = useRef(0);
+  const qty = line?.qty ?? 0;
+  const badges = badgesOf(product);
+  const off = discountOf(product);
+  const open = () => openQuickView(product.id);
 
-  // subtle 3D tilt (pointer devices only)
-  const onMove = (e: React.PointerEvent) => {
-    if (e.pointerType !== 'mouse' || !ref.current) return;
-    const r = ref.current.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5;
-    const y = (e.clientY - r.top) / r.height - 0.5;
-    ref.current.style.transform = `perspective(900px) rotateX(${-y * 7}deg) rotateY(${x * 9}deg) translateY(-4px)`;
-    ref.current.style.setProperty('--gx', `${(x + 0.5) * 100}%`);
-    ref.current.style.setProperty('--gy', `${(y + 0.5) * 100}%`);
+  const add = () => {
+    addedAt.current = Date.now();
+    useCart.getState().addProduct(product.id);
+    playSound('add');
+    notify(`${product.name} — ${t.common.added}`);
   };
-  const onLeave = () => {
-    if (ref.current) ref.current.style.transform = '';
+  const step = (d: number) => {
+    // "+" turns into − n + under the finger: the second half of an accidental double tap is not an order for two
+    if (!line || Date.now() - addedAt.current < 400) return;
+    useCart.getState().setQty(line.key, qty + d);
   };
 
   return (
-    <div className="h-full">
-      <div
-        ref={ref}
-        onPointerMove={onMove}
-        onPointerLeave={onLeave}
-        className="tilt-3d card group relative flex h-full flex-col overflow-hidden p-4 transition-[transform,border-color] duration-300 ease-out hover:border-sushi/30 md:p-5"
+    <article className="relative flex h-full flex-col">
+      <button type="button" onClick={open} tabIndex={-1} aria-label={`${product.name}, ətraflı`} className="group block w-[78%] max-w-[210px]">
+        <Plate product={product} priority={priority} sizes="(max-width: 768px) 38vw, 210px" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:scale-[1.03]" />
+      </button>
+      {(badges.length > 0 || off > 0) && (
+        <div className="pointer-events-none absolute left-0 top-0 flex flex-col items-start gap-1">
+          {off > 0 && <span className="rounded-full bg-shu px-2 py-0.5 text-[11px] font-semibold text-white">−{off}%</span>}
+          {badges.map((b) => <Badge key={b} id={b} />)}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => toggleFavorite(product.id)}
+        aria-pressed={fav}
+        aria-label={`${product.name}: seçilmişlərə əlavə et`}
+        className={cx('hit-lg absolute right-0 top-0 grid h-8 w-8 place-items-center rounded-full text-lg leading-none transition-colors', fav ? 'text-sushi' : 'text-ivory-400 hover:text-ivory')}
       >
-        <div
-          className="pointer-events-none absolute inset-0 hidden opacity-0 transition-opacity [@media(hover:hover)]:block duration-300 group-hover:opacity-100"
-          style={{ background: 'radial-gradient(400px circle at var(--gx,50%) var(--gy,50%), rgba(246,118,38,.12), transparent 60%)' }}
-        />
-        <div className="absolute left-4 top-4 z-10 flex flex-wrap gap-1.5">
-          {product.badges.map((b) => (
-            <Badge key={b} id={b} />
-          ))}
-        </div>
-        <button
-          onClick={() => toggleFavorite(product.id)}
-          aria-label="Seçilmişlərə əlavə et"
-          className={cx('hit absolute right-4 top-4 z-10 grid h-9 w-9 place-items-center rounded-full border text-sm transition', fav ? 'border-shu bg-shu text-ivory' : 'border-ivory/10 bg-ink/50 text-ivory-200 hover:border-ivory/40')}
-        >
-          {fav ? '♥' : '♡'}
-        </button>
-        <button onClick={() => openQuickView(product.id)} className={cx('relative mx-auto mt-6 block w-full', large ? 'aspect-[4/3]' : 'aspect-square')} aria-label={product.name}>
-          <div className="absolute inset-x-10 bottom-2 hidden h-6 rounded-full bg-sushi/20 blur-2xl transition group-hover:bg-sushi/35 [@media(hover:hover)]:block" />
-          <div className="tilt-z relative h-full w-full transition duration-500 group-hover:scale-[1.06]">
-            <ProductImage product={product} priority={priority} />
+        {fav ? '♥' : '♡'}
+      </button>
+      <h3 className="mt-2.5 text-[15px] font-semibold leading-tight md:text-base">
+        <button type="button" onClick={open} className="line-clamp-2 text-left hover:text-sushi">{product.name}</button>
+      </h3>
+      <div className="mt-auto flex min-h-[48px] items-end justify-between gap-1 pt-1">
+        <p className="min-w-0 text-[13px] leading-tight text-ivory-400">
+          <strong className="block whitespace-nowrap text-base font-semibold text-ivory">{money(unitPrice(product))}</strong>
+          {off > 0 && <s className="mr-1.5 whitespace-nowrap">{money(product.price)}</s>}
+          {product.pieces > 0 && <span className="whitespace-nowrap">{product.pieces} {t.common.pcs}</span>}
+          {SHOW_PLACEHOLDER_BADGES && product.isPlaceholder && <span title="Qiymət restoran tərəfindən təsdiqlənməlidir"> {t.common.placeholder}</span>}
+        </p>
+        {qty > 0 ? (
+          <div className="flex h-11 shrink-0 items-center rounded-full bg-sushi text-ink" role="group" aria-label={`${product.name} sayı`}>
+            <button type="button" onClick={() => step(-1)} aria-label={`${product.name}: azalt`} className="h-11 w-9 rounded-full text-xl">−</button>
+            <span className="min-w-5 text-center text-[15px] font-semibold tabular-nums" aria-live="polite">{qty}</span>
+            <button type="button" onClick={() => step(1)} aria-label={`${product.name}: artır`} className="h-11 w-9 rounded-full text-xl">+</button>
           </div>
-        </button>
-        <div className="mt-4 flex flex-1 flex-col">
-          <div className="flex items-start justify-between gap-3">
-            <button onClick={() => openQuickView(product.id)} className="text-left font-display text-xl leading-tight hover:text-sushi md:text-[22px]">
-              {product.name}
-            </button>
-            {product.pieces > 0 && (
-              <span className="mt-1 whitespace-nowrap rounded-full bg-ivory/5 px-2.5 py-1 text-xs text-ivory-200">
-                {product.pieces} {t.common.pcs}
-              </span>
-            )}
-          </div>
-          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ivory-400">{product.description}</p>
-          <div className="mt-auto flex items-center justify-between pt-5">
-            <Price product={product} />
-            <button
-              onClick={() => {
-                add(product.id);
-                playSound('add');
-                notify(`${product.name} — ${t.common.added}`);
-              }}
-              className="btn-primary !px-4 !py-2.5"
-            >
-              + {t.common.add}
-            </button>
-          </div>
-        </div>
+        ) : (
+          <button type="button" onClick={add} aria-label={`${product.name} səbətə at`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sushi text-2xl leading-none text-ink transition active:scale-90 [@media(hover:hover)]:hover:bg-sushi-300">+</button>
+        )}
       </div>
-    </div>
+    </article>
   );
 }

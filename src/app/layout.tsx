@@ -14,6 +14,7 @@ import { ScrollProgress, OfflineNotice, SkipLink } from '@/components/ui/SiteChr
 import { Header } from '@/components/ui/Header';
 import { BottomNav } from '@/components/ui/BottomNav';
 import { Footer } from '@/components/ui/Footer';
+import { THEME_SCRIPT } from '@/lib/themeScript';
 import { SITE_URL } from '@/lib/format';
 import { defaultBranches } from '@/data/delivery';
 
@@ -70,8 +71,10 @@ const jsonLd = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="az">
+    <html lang="az" suppressHydrationWarning>
       <head>
+        {/* sets the theme before anything is painted, so the page never flashes in the wrong one */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <link rel="preload" href="/fonts/montserrat-latin-800-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/montserrat-latin-ext-800-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <link rel="preload" href="/fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />

@@ -7,8 +7,8 @@ import { unitPrice } from '@/lib/pricing';
 const badgeStyle: Record<BadgeId, string> = {
   bestseller: 'bg-sushi text-ink',
   popular: 'bg-ivory text-ink',
-  new: 'bg-emerald-400 text-ink',
-  offer: 'bg-shu text-ivory',
+  new: 'bg-emerald-400 text-[#141516]',
+  offer: 'bg-shu text-white',
 };
 
 export function Badge({ id }: { id: BadgeId }) {
@@ -66,7 +66,7 @@ export function EmptyBox({ title, sub, children }: { title: string; sub: string;
       <svg viewBox="0 0 120 90" className="mb-6 h-24 w-32 text-ivory/30">
         <rect x="10" y="30" width="100" height="50" rx="6" fill="none" stroke="currentColor" strokeWidth="2" />
         <path d="M10 30 L30 8 H90 L110 30" fill="none" stroke="currentColor" strokeWidth="2" />
-        <circle cx="60" cy="55" r="12" fill="none" stroke="#F67626" strokeWidth="2" strokeDasharray="4 4" />
+        <circle cx="60" cy="55" r="12" fill="none" stroke="currentColor" className="text-sushi" strokeWidth="2" strokeDasharray="4 4" />
       </svg>
       <p className="font-display text-2xl">{title}</p>
       <p className="mt-2 max-w-xs text-sm text-ivory-400">{sub}</p>

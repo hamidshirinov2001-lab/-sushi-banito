@@ -11,7 +11,7 @@ import { unitPrice } from '@/lib/pricing';
 import { money, cx } from '@/lib/format';
 import { branchStatus, closedNote, hoursLabel, useNow } from '@/lib/hours';
 import type { Product } from '@/lib/types';
-import { ProductCard } from '@/components/ui/ProductCard';
+import { HomeProductCard } from './HomeProductCard';
 import { ProductImage } from '@/components/ui/ProductImage';
 import { playSound } from '@/lib/sound';
 
@@ -205,7 +205,7 @@ export function Popular() {
       </Chapter>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-4">
         {best.map((p) => (
-          <ProductCard key={p.id} product={p} />
+          <HomeProductCard key={p.id} product={p} />
         ))}
       </div>
     </section>

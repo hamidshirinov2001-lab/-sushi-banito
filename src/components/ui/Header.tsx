@@ -8,6 +8,7 @@ import { useUI } from '@/store/ui';
 import { useT } from '@/i18n';
 import { cx } from '@/lib/format';
 import { Logo } from './Logo';
+import { ThemeToggle } from './ThemeToggle';
 
 export function Header() {
   const t = useT();
@@ -65,6 +66,7 @@ export function Header() {
               {lastOrder?.orderNumber ? `№${lastOrder.orderNumber}` : ''}
             </Link>
           )}
+          <ThemeToggle className="hidden md:grid" />
           <Link href="/favorites" className="hidden h-11 w-11 place-items-center rounded-full border border-ivory/10 text-ivory-200 transition hover:border-ivory/40 md:grid" aria-label={t.nav.favorites}>
             ♡
           </Link>

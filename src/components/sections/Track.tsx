@@ -204,7 +204,7 @@ export function Track() {
                 Sifarişiniz operatora çatdı. Aşağıdakı düyməni basın — qəbz mətni hazır yazılıb, WhatsApp-da yalnız “Göndər”i basın. Operator
                 mesajınızı alıb nömrə və ünvanı yoxladıqdan sonra sifarişi filiala göndərəcək; mərhələlər burada görünəcək.
               </p>
-              <a href={waHref(o)} target="_blank" rel="noopener noreferrer" className="btn mt-6 w-full bg-[#25D366] !py-4 text-base font-bold text-ink hover:bg-[#2ee077]">
+              <a href={waHref(o)} target="_blank" rel="noopener noreferrer" className="btn mt-6 w-full bg-[#25D366] !py-4 text-base font-bold text-[#141516] hover:bg-[#2ee077]">
                 WhatsApp ilə qəbzi göndər →
               </a>
               <ol className="mt-6 space-y-2 text-sm text-ivory-400">

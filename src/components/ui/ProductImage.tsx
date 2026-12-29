@@ -10,6 +10,9 @@ const STATIC: VisualKind[] = [
   'drink', 'soy', 'wasabi', 'ginger', 'sauce', 'noodles', 'nigiri', 'edamame', 'snack',
 ];
 
+/** True when a real photo of the product exists; otherwise a generic illustration stands in for it. */
+export const hasPhoto = (p: Pick<Product, 'imageUrl' | 'imageMeta'>) => Boolean(p.imageUrl || p.imageMeta?.widths?.length);
+
 /** Pre-rendered (build-time) WebP of the 3D model: no WebGL work on the visitor's device. */
 export function thumbUrl(product: Pick<Product, 'id' | 'visual'>) {
   if (product.visual === 'set') {
@@ -31,15 +34,27 @@ export function ProductImage({
   product,
   className,
   priority = false,
+  contain = false,
+  onFallback,
   sizes = '(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 25vw',
 }: {
   product: Product;
   className?: string;
   priority?: boolean;
+  /** show the whole photo in its own proportions instead of filling (and cropping to) the slot */
+  contain?: boolean;
+  /** called when the photo cannot be loaded and the illustration takes its place */
+  onFallback?: () => void;
   sizes?: string;
 }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [noThumb, setNoThumb] = useState(false);
+  const alt = hasPhoto(product) && !failed ? product.name : `${product.name} (illüstrasiya)`;
+  const lost = () => {
+    setFailed(true);
+    onFallback?.();
+  };
   const m = product.imageMeta;
 
   if (m && m.v === 1 && m.widths?.length && !failed) {
@@ -51,35 +66,37 @@ export function ProductImage({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={`${m.base}w${mid}.webp`}
-          alt={product.name}
+          alt={alt}
           width={m.w}
           height={m.h}
           loading={priority ? 'eager' : 'lazy'}
           decoding="async"
           fetchPriority={priority ? 'high' : 'auto'}
           onLoad={() => setLoaded(true)}
-          onError={() => setFailed(true)}
-          style={loaded ? undefined : { backgroundImage: `url(${m.lqip})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-          className={cx('h-full w-full object-cover', className)}
+          onError={lost}
+          style={loaded ? undefined : { backgroundImage: `url(${m.lqip})`, backgroundSize: contain ? 'contain' : 'cover', backgroundRepeat: 'no-repeat', backgroundPosition: 'center' }}
+          className={cx('h-full w-full', contain ? 'object-contain' : 'object-cover', className)}
         />
       </picture>
     );
   }
 
   const src = (!failed && product.imageUrl) || thumbUrl(product);
-  if (!src) return <SushiSvg kind={product.visual} className={cx('h-full w-full p-6', className)} />;
+  if (!src || noThumb) return <SushiSvg kind={product.visual} className={cx('h-full w-full p-6', className)} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
-      alt={product.name}
+      srcSet={src.startsWith('/thumbs/') ? `${src.replace('/thumbs/', '/thumbs/w320/')} 320w, ${src} 600w` : undefined}
+      sizes={sizes}
+      alt={alt}
       width={600}
       height={600}
       loading={priority ? 'eager' : 'lazy'}
       decoding="async"
       fetchPriority={priority ? 'high' : 'auto'}
-      onError={() => (src === product.imageUrl ? setFailed(true) : undefined)}
-      className={cx('h-full w-full object-contain', src === product.imageUrl && 'object-cover', className)}
+      onError={() => (src === product.imageUrl ? lost() : setNoThumb(true))}
+      className={cx('h-full w-full object-contain', src === product.imageUrl && !contain && 'object-cover', className)}
     />
   );
 }

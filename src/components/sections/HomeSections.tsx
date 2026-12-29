@@ -1,7 +1,7 @@
 'use client';
 import { useCatalog } from '@/store/catalog';
 import { useUI } from '@/store/ui';
-import { ProductCard } from '@/components/ui/ProductCard';
+import { HomeProductCard } from './HomeProductCard';
 import { Chapter } from './Home';
 
 /** Shown only to returning visitors: products they looked at recently on this device. */
@@ -15,7 +15,7 @@ export function RecentlyViewed() {
       <Chapter n={5} label="Sizin üçün" title="Son baxdıqlarınız" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((p) => (
-          <ProductCard key={p.id} product={p} />
+          <HomeProductCard key={p.id} product={p} />
         ))}
       </div>
     </section>

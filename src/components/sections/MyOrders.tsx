@@ -122,7 +122,7 @@ export function MyOrders() {
       <h1 className="h-display mb-3 text-4xl md:text-6xl">Sifarişlərim</h1>
       <p className="mb-10 max-w-xl text-sm text-ivory-400">
         Bu cihazdan verdiyiniz sifarişlər burada saxlanılır. Hesab açmağa ehtiyac yoxdur. Başqa cihazdakı sifarişi tapmaq üçün{' '}
-        <Link href="/track" className="text-sushi underline-offset-4 hover:underline">sifariş nömrəsi və telefonla axtarın</Link>.
+        <Link href="/track" className="text-sushi underline underline-offset-4">sifariş nömrəsi və telefonla axtarın</Link>.
       </p>
       {!mounted ? (
         <div className="shimmer h-40 rounded-3xl" />
