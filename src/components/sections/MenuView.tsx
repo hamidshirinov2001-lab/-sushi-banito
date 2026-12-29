@@ -15,6 +15,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { EmptyBox } from '@/components/ui/bits';
 import type { Product } from '@/lib/types';
 import { ForYou } from './ForYou';
+import { CakeTeaser } from '@/components/cake/CakeTeaser';
 
 type Sort = 'default' | 'priceAsc' | 'priceDesc' | 'pieces';
 
@@ -191,6 +192,7 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
       )}
 
       {/* below the list, so a returning visitor also sees the first product straight away */}
+      {!favoritesOnly && <CakeTeaser slim />}
       {!favoritesOnly && <ForYou />}
 
       {mounted && !favoritesOnly && recentItems.length > 0 && (

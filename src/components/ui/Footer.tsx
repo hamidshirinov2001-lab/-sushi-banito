@@ -1,6 +1,8 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useCake } from '@/store/cake';
 import { useCatalog } from '@/store/catalog';
 import { hoursLabel } from '@/lib/hours';
 import { PrivacyToggle } from './PrivacyToggle';
@@ -8,6 +10,9 @@ import { PrivacyToggle } from './PrivacyToggle';
 export function Footer() {
   const pathname = usePathname();
   const branches = useCatalog((s) => s.branches);
+  const cakes = useCake((s) => Boolean(s.config?.enabled));
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   if (pathname?.startsWith('/admin')) return null;
   return (
     <footer data-theme="dark" className="site-footer relative mt-24 pb-28 text-ivory pt-16 md:pb-14">
@@ -38,6 +43,7 @@ export function Footer() {
             <li><a href="https://wa.me/994519759038" target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-sushi">WhatsApp</a></li>
             <li><Link href="/menu" className="inline-flex min-h-[44px] items-center hover:text-sushi">Menyu</Link></li>
             <li><Link href="/builder" className="inline-flex min-h-[44px] items-center hover:text-sushi">Öz qutunu qur</Link></li>
+            {mounted && cakes && <li><Link href="/sushi-cake" className="inline-flex min-h-[44px] items-center hover:text-sushi">Sushi tort sifarişi</Link></li>}
             <li><Link href="/track" className="inline-flex min-h-[44px] items-center hover:text-sushi">Sifarişimi izlə</Link></li>
             <li><Link href="/orders" className="inline-flex min-h-[44px] items-center hover:text-sushi">Sifarişlərim</Link></li>
           </ul>

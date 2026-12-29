@@ -103,7 +103,9 @@ export interface BoxComponent {
 
 export type CartLine =
   | { key: string; type: 'product'; productId: string; qty: number }
-  | { key: string; type: 'box'; name: string; components: BoxComponent[]; qty: number };
+  | { key: string; type: 'box'; name: string; components: BoxComponent[]; qty: number }
+  /** a custom sushi cake: one per order, always quantity 1 */
+  | { key: string; type: 'cake'; design: import('./cake').CakeDesign; qty: 1 };
 
 export type OrderStatus = 'new' | 'confirmed' | 'preparing' | 'ready' | 'on_the_way' | 'completed' | 'cancelled';
 export type PaymentMethod = 'cash' | 'card' | 'online';

@@ -12,6 +12,8 @@ import { useT } from '@/i18n';
 import { money } from '@/lib/format';
 import { ProductImage } from './ProductImage';
 import { EmptyBox, Qty } from './bits';
+import { CakePlan } from '@/components/cake/CakePlan';
+import { useCake } from '@/store/cake';
 import { PromoInput } from './PromoInput';
 
 export function CartDrawer() {
@@ -21,6 +23,7 @@ export function CartDrawer() {
   const { setQty, remove } = useCart();
   const { views, totals, zone } = useCartView();
   const zones = useCatalog((s) => s.zones);
+  const byId = useCatalog((s) => s.byId);
   const setZone = useCart((s) => s.setZone);
   const zoneId = useCart((s) => s.zoneId);
   const [mounted, setMounted] = useState(false);
@@ -115,7 +118,7 @@ export function CartDrawer() {
                         className="flex gap-4 rounded-2xl border border-ivory/5 bg-ink-700/60 p-3"
                       >
                         <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-ink-900">
-                          {v.product ? <ProductImage product={v.product} /> : <div className="grid h-full place-items-center font-jp text-3xl text-sushi">箱</div>}
+                          {v.design ? <CakePlan design={v.design} byId={byId} className="h-full w-full" /> : v.product ? <ProductImage product={v.product} /> : <div className="grid h-full place-items-center font-jp text-3xl text-sushi">箱</div>}
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex justify-between gap-2">
@@ -125,13 +128,17 @@ export function CartDrawer() {
                             </button>
                           </div>
                           <p className="text-xs text-ivory-400">
-                            {v.pieces > 0 ? `${v.pieces} ${t.common.pcs} · ` : ''}{money(v.unit)}
+                            {v.pieces > 0 ? `${v.pieces} ${t.common.pcs} · ` : ''}{v.design ? 'hazırlanma daxil' : money(v.unit)}
                           </p>
                           {v.details && (
                             <p className="mt-1 line-clamp-2 text-[11px] text-ivory-400/80">{v.details.map((d) => `${d.name}×${d.qty}`).join(', ')}</p>
                           )}
                           <div className="mt-2 flex items-center justify-between">
-                            <Qty small value={v.qty} onChange={(q) => setQty(v.key, q)} />
+                            {v.design ? (
+                              <Link href="/sushi-cake" onClick={() => { useCake.getState().edit(v.key, v.design!); setOpen(false); }} className="inline-flex min-h-[36px] items-center text-sm font-semibold text-sushi underline underline-offset-4">Bax və dəyiş</Link>
+                            ) : (
+                              <Qty small value={v.qty} onChange={(q) => setQty(v.key, q)} />
+                            )}
                             <span className="font-display text-lg">{money(v.total)}</span>
                           </div>
                         </div>

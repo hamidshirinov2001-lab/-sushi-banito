@@ -7,6 +7,7 @@ import { useUI, type PastOrder } from '@/store/ui';
 import { useCart } from '@/store/cart';
 import { useCatalog } from '@/store/catalog';
 import type { CartLine } from '@/lib/types';
+import { newRef } from '@/lib/cake';
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: 'Operator təsdiqi gözlənilir', tone: 'text-ivory-200' },
@@ -32,6 +33,10 @@ export function reorder(lines: CartLine[]): { added: number; skipped: number } {
     if (l.type === 'product') {
       if (ok(l.productId)) fresh.push({ ...l, key: uid() });
       else skipped++;
+    } else if (l.type === 'cake') {
+      // a new cake: its own id, and the date has to be chosen again
+      if (l.design.items.every((c) => ok(c.productId))) fresh.push({ ...l, key: uid(), design: { ...l.design, ref: newRef(), date: '', time: '' } });
+      else skipped++;
     } else {
       const components = l.components.filter((c) => ok(c.productId));
       if (components.length === l.components.length) fresh.push({ ...l, key: uid(), components });
@@ -41,7 +46,7 @@ export function reorder(lines: CartLine[]): { added: number; skipped: number } {
   const { addProduct } = useCart.getState();
   for (const l of fresh) {
     if (l.type === 'product') addProduct(l.productId, l.qty);
-    else useCart.setState((s) => ({ lines: [...s.lines, l] }));
+    else useCart.setState((s) => ({ lines: [...(l.type === 'cake' ? s.lines.filter((x) => x.type !== 'cake') : s.lines), l] }));
   }
   return { added: fresh.length, skipped };
 }
@@ -67,7 +72,7 @@ function OrderRow({ o }: { o: PastOrder }) {
   }, [o.token]);
 
   const names = o.lines
-    .map((l) => (l.type === 'product' ? `${byId[l.productId]?.name ?? 'Məhsul'} ×${l.qty}` : `${l.name} ×${l.qty}`))
+    .map((l) => (l.type === 'product' ? `${byId[l.productId]?.name ?? 'Məhsul'} ×${l.qty}` : l.type === 'cake' ? 'Sushi tortu' : `${l.name} ×${l.qty}`))
     .join(', ');
   const st = status ? STATUS[status] : null;
   const live = status && !['completed', 'cancelled'].includes(status);

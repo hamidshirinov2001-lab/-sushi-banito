@@ -1,5 +1,6 @@
 import { Hero } from '@/components/sections/Hero';
 import { Showcase } from '@/components/sections/Showcase';
+import { CakeTeaser } from '@/components/cake/CakeTeaser';
 import { RecentlyViewed } from '@/components/sections/HomeSections';
 import { SignatureSets, MenuExplore, Popular, Offers, Delivery, Finale, RevealRoot } from '@/components/sections/Home';
 
@@ -16,6 +17,7 @@ export default function HomePage() {
       <Showcase />
       <Popular />
       <RecentlyViewed />
+      <CakeTeaser />
       <Offers />
       <Delivery />
       <Finale />

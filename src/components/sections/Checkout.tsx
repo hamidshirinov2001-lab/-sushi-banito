@@ -10,6 +10,8 @@ import { useCartView } from '@/lib/useCartView';
 import { useT } from '@/i18n';
 import { money, normalizePhone, cx } from '@/lib/format';
 import { flattenForOrder } from '@/lib/pricing';
+import { CAKE_ERRORS, cakePayload, cakeProblem, newRef } from '@/lib/cake';
+import { useCake } from '@/store/cake';
 import { buildOrderMessage, whatsappUrl, PAYMENT_LABEL } from '@/lib/whatsapp';
 import { isSupabaseConfigured, rpc } from '@/lib/backend';
 import { siteConfig } from '@/data/site';
@@ -42,7 +44,10 @@ const priceSignature = () => {
   const { byId, zones } = useCatalog.getState();
   const { lines, zoneId } = useCart.getState();
   const items = flattenForOrder(lines).map((i) => [i, byId[i.product_id]?.price, byId[i.product_id]?.promoPrice ?? null]);
-  return JSON.stringify([items, zones.find((z) => z.id === zoneId)?.fee]);
+  const cake = lines.find((l) => l.type === 'cake');
+  const cfg = useCake.getState().config;
+  const cakePrices = cake?.type === 'cake' ? [cake.design.items.map((i) => [i, byId[i.productId]?.price, byId[i.productId]?.promoPrice ?? null]), cake.design.decorations.map((id) => cfg?.decorations.find((x) => x.id === id && x.on)?.price ?? null), cfg?.fee] : null;
+  return JSON.stringify([items, cakePrices, zones.find((z) => z.id === zoneId)?.fee]);
 };
 
 export function Checkout() {
@@ -58,6 +63,7 @@ export function Checkout() {
   const addOrder = useUI((s) => s.addOrder);
   useEffect(() => {
     track('checkout_start');
+    useCake.getState().load();
   }, []);
   const [mounted, setMounted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -123,7 +129,13 @@ export function Checkout() {
     if (!zoneId) er.zoneId = t.checkout.required;
     if (!branchId) er.branchId = t.checkout.required;
     const closed = branchProblem(new Date());
+    const cake = lines.find((l) => l.type === 'cake');
+    const cakeStop = cake?.type === 'cake' ? cakeProblem(cake.design, useCatalog.getState().byId, useCake.getState().config) : null;
     setErrors(er);
+    if (cakeStop) {
+      setError(`Sushi tortu: ${cakeStop.text}`);
+      return;
+    }
     if (closed) setError(closed);
     if (closed || Object.keys(er).length || !phone) {
       const first = (['name', 'phone', 'address', 'zoneId'] as const).find((k) => er[k]);
@@ -136,7 +148,7 @@ export function Checkout() {
       // the total on screen must be the one that is charged: if a price was changed meanwhile, show it and ask again
       const seen = priceSignature();
       setBusy(true);
-      await Promise.race([useCatalog.getState().refresh(), new Promise((r) => setTimeout(r, 4000))]);
+      await Promise.race([Promise.all([useCatalog.getState().refresh(), cake ? useCake.getState().load(true) : null]), new Promise((r) => setTimeout(r, 4000))]);
       if (priceSignature() !== seen) {
         setBusy(false);
         sending.current = false;
@@ -146,7 +158,7 @@ export function Checkout() {
     }
     // idempotency key: the same order (same items, zone, branch, phone, address) keeps the same key for 30 minutes,
     // also after leaving and re-opening checkout, so a retry after a lost connection can never create a second order
-    const sig = JSON.stringify({ i: flattenForOrder(lines), zoneId, branchId, phone, a: form.address.trim() });
+    const sig = JSON.stringify({ i: flattenForOrder(lines), c: cake?.type === 'cake' ? cake.design : undefined, zoneId, branchId, phone, a: form.address.trim() });
     let ref = '';
     try {
       const p = JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null');
@@ -180,6 +192,7 @@ export function Checkout() {
           notes: form.notes.trim(),
           promo_code: promo?.code ?? null,
           items: flattenForOrder(lines),
+          ...(cake?.type === 'cake' ? { cake: cakePayload(cake.design) } : {}),
           payment: form.payment,
           channel: 'site',
           client_ref: clientRef.current,
@@ -189,10 +202,17 @@ export function Checkout() {
         setBusy(false);
         sending.current = false;
         const code = String(rpcError.message || '');
+        const cakeCode = code.split(':')[0];
+        if (CAKE_ERRORS[cakeCode]) {
+          // a design that was already ordered gets a new id only when the customer deliberately sends it again
+          if (cakeCode === 'cake_duplicate') useCart.setState((s) => ({ lines: s.lines.map((l) => (l.type === 'cake' ? { ...l, design: { ...l.design, ref: newRef() } } : l)) }));
+          setError(cakeCode === 'cake_duplicate' ? 'Bu tort artıq sifariş edilib: “Sifarişlərim” bölməsinə baxın. Eynisindən daha birini istəyirsinizsə, düyməni yenidən basın.' : CAKE_ERRORS[cakeCode]);
+          return;
+        }
         if (code.startsWith('invalid_product')) {
           const bad = code.split(':')[1] || '';
           const { lines: cur, remove } = useCart.getState();
-          for (const l of cur) if (l.type === 'product' ? l.productId === bad : l.components.some((c) => c.productId === bad)) remove(l.key);
+          for (const l of cur) if (l.type === 'product' ? l.productId === bad : l.type === 'box' && l.components.some((c) => c.productId === bad)) remove(l.key);
           setError('Səbətdəki bir məhsul artıq menyuda yoxdur və səbətdən çıxarıldı. Səbəti yoxlayıb sifarişi yenidən göndərin.');
           return;
         }
@@ -335,11 +355,20 @@ export function Checkout() {
 
         <aside className="card h-fit space-y-4 p-6 lg:sticky lg:top-28">
           <p className="font-display text-2xl">{t.builder.summary}</p>
-          <ul className="max-h-64 space-y-2 overflow-y-auto text-sm">
+          <ul className="max-h-80 space-y-2 overflow-y-auto text-sm">
             {views.map((v) => (
-              <li key={v.key} className="flex justify-between gap-3">
-                <span className="text-ivory-200">{v.title} × {v.qty} {v.pieces > 0 && <span className="text-ivory-400">({v.pieces * v.qty} {t.common.pcs})</span>}</span>
-                <span>{money(v.total)}</span>
+              <li key={v.key}>
+                <div className="flex justify-between gap-3">
+                  <span className="text-ivory-200">{v.title} × {v.qty} {v.pieces > 0 && <span className="text-ivory-400">({v.pieces * v.qty} {t.common.pcs})</span>}</span>
+                  <span className="whitespace-nowrap">{money(v.total)}</span>
+                </div>
+                {v.design && (
+                  <div className="mt-1.5 space-y-0.5 border-l-2 border-ivory/10 pl-3 text-xs text-ivory-400">
+                    {v.details?.map((d) => <p key={d.name} className="flex justify-between gap-2"><span>{d.name} × {d.qty}</span><span className="whitespace-nowrap">{money(d.price)}</span></p>)}
+                    {v.extra?.map((x) => <p key={x.label} className="flex justify-between gap-2"><span className="shrink-0">{x.label}</span><span className="break-words text-right">{x.value}</span></p>)}
+                    <Link href="/sushi-cake" onClick={() => useCake.getState().edit(v.key, v.design!)} className="inline-flex min-h-[40px] items-center font-semibold text-sushi underline underline-offset-4">Tortu dəyiş</Link>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

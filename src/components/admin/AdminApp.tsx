@@ -7,6 +7,7 @@ import { cx } from '@/lib/format';
 import { Logo } from '@/components/ui/Logo';
 import { Orders } from './Orders';
 import { Products } from './Products';
+import { Cakes } from './Cakes';
 import { Customers } from './Customers';
 import { Analytics } from './Analytics';
 import { Delivery, Branches, Promos, ImportDefaults } from './Settings';
@@ -14,6 +15,7 @@ import { Delivery, Branches, Promos, ImportDefaults } from './Settings';
 const TABS = [
   ['analytics', 'Analitika'],
   ['orders', 'Sifarişlər'],
+  ['cakes', 'Sushi tortları'],
   ['products', 'Məhsullar'],
   ['customers', 'Müştərilər / CRM'],
   ['delivery', 'Çatdırılma'],
@@ -202,6 +204,7 @@ export function AdminApp() {
         <h1 className="h-display text-3xl md:text-4xl">{TABS.find((t) => t[0] === tab)?.[1]}</h1>
         {tab === 'analytics' && <Analytics sb={sb} branches={branches} />}
         {tab === 'orders' && <Orders sb={sb} branches={branches} />}
+        {tab === 'cakes' && <Cakes sb={sb} branches={branches} />}
         {tab === 'products' && <Products sb={sb} />}
         {tab === 'customers' && <Customers sb={sb} />}
         {tab === 'delivery' && <Delivery sb={sb} />}

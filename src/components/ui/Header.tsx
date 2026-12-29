@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useCart } from '@/store/cart';
 import { useUI } from '@/store/ui';
+import { useCake } from '@/store/cake';
 import { useT } from '@/i18n';
 import { cx } from '@/lib/format';
 import { Logo } from './Logo';
@@ -18,6 +19,7 @@ export function Header() {
   const setCartOpen = useUI((s) => s.setCartOpen);
   const lastOrder = useUI((s) => s.lastOrder);
   const activeTrack = lastOrder?.trackToken && Date.now() - (lastOrder.at ?? 0) < 864e5 ? lastOrder.trackToken : null;
+  const cakes = useCake((s) => Boolean(s.config?.enabled));
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -28,9 +30,10 @@ export function Header() {
   }, []);
   if (pathname?.startsWith('/admin')) return null;
 
-  const links = [
+  const links: { href: string; label: string; wide?: boolean }[] = [
     { href: '/menu', label: t.nav.menu },
     { href: '/builder', label: t.nav.builder },
+    ...(mounted && cakes ? [{ href: '/sushi-cake', label: 'Sushi tort', wide: true }] : []),
     { href: '/#sets', label: t.nav.sets },
     { href: '/#delivery', label: t.nav.delivery },
     { href: '/#branches', label: t.nav.branches },
@@ -52,7 +55,7 @@ export function Header() {
             <Link
               key={l.href}
               href={l.href}
-              className={cx('whitespace-nowrap text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi')}
+              className={cx('whitespace-nowrap text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi', l.wide && 'hidden xl:inline')}
             >
               {l.label}
             </Link>

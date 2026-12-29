@@ -29,7 +29,7 @@ export function ForYou() {
   const picks = useMemo(() => {
     const score = new Map<string, number>();
     const bump = (id: string, n: number) => byId[id]?.active && score.set(id, (score.get(id) ?? 0) + n);
-    orders.forEach((o) => o.lines.forEach((l) => (l.type === 'product' ? bump(l.productId, 3 * l.qty) : l.components.forEach((c) => bump(c.productId, c.qty)))));
+    orders.forEach((o) => o.lines.forEach((l) => (l.type === 'product' ? bump(l.productId, 3 * l.qty) : l.type === 'cake' ? l.design.items.forEach((c) => bump(c.productId, c.qty)) : l.components.forEach((c) => bump(c.productId, c.qty)))));
     favorites.forEach((id) => bump(id, 4));
     recent.forEach((id, i) => bump(id, 2 - i * 0.2));
     if (!score.size) return [];
