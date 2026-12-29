@@ -6,7 +6,8 @@
   "compatibility_date": "2026-12-01",
   // public address: https://sushi-banito.hamidshirinov-2001.workers.dev
   "workers_dev": true,
-  "preview_urls": true // switched on by the owner on 2026-12-29 for the staging address,
+  // preview addresses: switched on by the owner on 2026-12-29 for the staging address
+  "preview_urls": true,
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page",
