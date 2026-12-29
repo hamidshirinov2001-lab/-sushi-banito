@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "rm -rf .next out && npm run build",
+  "buildCommand": "rm -rf .next out && npx next build --webpack",
   "outputDirectory": "out",
   "rewrites": [
     {

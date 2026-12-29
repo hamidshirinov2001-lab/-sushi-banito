@@ -5,5 +5,6 @@ const nextConfig = {
   ...(isExport ? { output: 'export', trailingSlash: true } : {}),
   images: { unoptimized: true },
   transpilePackages: ['three'],
+  turbopack: { root: process.cwd() }, // STAGING ONLY: built outside Vercel's Next.js preset
 };
 export default nextConfig;
