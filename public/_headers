@@ -1,4 +1,4 @@
-# Cloudflare Pages headers — same rules as vercel.json (kept in sync by hand)
+# Cloudflare Workers static asset headers (Cloudflare is the hosting platform; vercel.json only serves the old backup)
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://kpttcgalgkrdpsstgoml.supabase.co; connect-src 'self' https://kpttcgalgkrdpsstgoml.supabase.co wss://kpttcgalgkrdpsstgoml.supabase.co; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=63072000; includeSubDomains; preload
@@ -16,4 +16,16 @@
 
 /admin*
   X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+
+/checkout*
+  Cache-Control: no-store
+
+/orders*
+  Cache-Control: no-store
+
+/track*
+  Cache-Control: no-store
+
+/success*
   Cache-Control: no-store

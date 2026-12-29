@@ -10,8 +10,16 @@ const STATIC: VisualKind[] = [
   'drink', 'soy', 'wasabi', 'ginger', 'sauce', 'noodles', 'nigiri', 'edamame', 'snack',
 ];
 
+/**
+ * Uploaded photos known to show something else. The stored record stays as it is and the illustration is shown instead;
+ * uploading the right photo in the admin panel gives it a new address, so it appears by itself.
+ * - Alaska roll: the file shows a large mixed set.
+ */
+const WRONG_PHOTOS = ['/products/mx64fbax1gcrp-1797530920228.png'];
+const photoUrl = (p: Pick<Product, 'imageUrl'>) => (p.imageUrl && !WRONG_PHOTOS.some((w) => p.imageUrl!.endsWith(w)) ? p.imageUrl : null);
+
 /** True when a real photo of the product exists; otherwise a generic illustration stands in for it. */
-export const hasPhoto = (p: Pick<Product, 'imageUrl' | 'imageMeta'>) => Boolean(p.imageUrl || p.imageMeta?.widths?.length);
+export const hasPhoto = (p: Pick<Product, 'imageUrl' | 'imageMeta'>) => Boolean(photoUrl(p) || p.imageMeta?.widths?.length);
 
 /** Pre-rendered (build-time) WebP of the 3D model: no WebGL work on the visitor's device. */
 export function thumbUrl(product: Pick<Product, 'id' | 'visual'>) {
@@ -81,7 +89,8 @@ export function ProductImage({
     );
   }
 
-  const src = (!failed && product.imageUrl) || thumbUrl(product);
+  const photo = photoUrl(product);
+  const src = (!failed && photo) || thumbUrl(product);
   if (!src || noThumb) return <SushiSvg kind={product.visual} className={cx('h-full w-full p-6', className)} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -96,8 +105,8 @@ export function ProductImage({
       loading={priority ? 'eager' : 'lazy'}
       decoding="async"
       fetchPriority={priority ? 'high' : 'auto'}
-      onError={() => (src === product.imageUrl ? lost() : setNoThumb(true))}
-      className={cx('h-full w-full object-contain', src === product.imageUrl && !contain && 'object-cover', className)}
+      onError={() => (src === photo ? lost() : setNoThumb(true))}
+      className={cx('h-full w-full object-contain', src === photo && !contain && 'object-cover', className)}
     />
   );
 }
