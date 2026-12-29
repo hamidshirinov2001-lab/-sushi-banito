@@ -78,7 +78,7 @@ async function run(W, H) {
   const h = {}; for (const p of ['/', '/menu/', '/menu/?cat=rolls']) { await open(p, W, H); await zz(2000); h[p] = heavy(); }
   await open('/menu/', W, H); await scrollAll(); await zz(1500); const after = heavy().length;
   log(T + 'HEAVY original photos requested on open :: ' + JSON.stringify(h) + ' ; after scrolling the whole menu: ' + after);
-  ok(T + 'heavy photos not requested early (home 0, menu 0 on phones / at most 1 on desktop), and still load on scroll', h['/'].length === 0 && h['/menu/'].length <= (W < 700 ? 0 : 1) && h['/menu/?cat=rolls'].length === 0 && after === 2);
+  ok(T + 'heavy photos not requested early (home 0, menu 0), and still load on scroll', h['/'].length === 0 && h['/menu/'].length === 0 && h['/menu/?cat=rolls'].length === 0 && after === 2);
   photos(''); clean();
 }
 (async () => {

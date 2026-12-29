@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Product, VisualKind } from '@/lib/types';
 import { SushiSvg } from '@/components/three/SushiSvg';
 import { srcSet } from '@/lib/productImages';
@@ -58,6 +58,19 @@ export function ProductImage({
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [noThumb, setNoThumb] = useState(false);
+  // An older photo has no small copies (up to 2.9 MB). Browsers may start "lazy" images thousands of pixels early on slow
+  // connections, so until the card is close to the screen the illustration stands in for it.
+  const photo = photoUrl(product);
+  const [near, setNear] = useState(false);
+  const slot = useRef<HTMLImageElement>(null);
+  const waiting = Boolean(photo && !product.imageMeta?.widths?.length && !priority && !near && !failed && thumbUrl(product));
+  useEffect(() => {
+    if (!waiting || !slot.current) return;
+    if (!('IntersectionObserver' in window)) return setNear(true);
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: '600px' });
+    io.observe(slot.current);
+    return () => io.disconnect();
+  }, [waiting]);
   const alt = hasPhoto(product) && !failed ? product.name : `${product.name} (illüstrasiya)`;
   const lost = () => {
     setFailed(true);
@@ -89,12 +102,12 @@ export function ProductImage({
     );
   }
 
-  const photo = photoUrl(product);
-  const src = (!failed && photo) || thumbUrl(product);
+  const src = (!failed && !waiting && photo) || thumbUrl(product);
   if (!src || noThumb) return <SushiSvg kind={product.visual} className={cx('h-full w-full p-6', className)} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={slot}
       key={src} // a new element when the photo replaces the illustration: a reused one downloads at once, even far off screen
       src={src}
       srcSet={src.startsWith('/thumbs/') ? `${src.replace('/thumbs/', '/thumbs/w320/')} 320w, ${src} 600w` : undefined}
@@ -105,7 +118,7 @@ export function ProductImage({
       loading={priority ? 'eager' : 'lazy'}
       decoding="async"
       fetchPriority={priority ? 'high' : 'auto'}
-      onError={() => (src === photo ? lost() : setNoThumb(true))}
+      onError={() => (src === photo ? lost() : waiting ? setNear(true) : setNoThumb(true))}
       className={cx('h-full w-full object-contain', src === photo && !contain && 'object-cover', className)}
     />
   );
