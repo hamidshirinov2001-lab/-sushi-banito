@@ -9,6 +9,7 @@ import { track } from '@/lib/analytics';
 import { useCartView } from '@/lib/useCartView';
 import { useT } from '@/i18n';
 import { money, normalizePhone, cx } from '@/lib/format';
+import { BackToMenu } from '@/components/ui/BackToMenu';
 import { flattenForOrder, piecesText } from '@/lib/pricing';
 import { CAKE_ERRORS, cakePayload, cakeProblem, newRef } from '@/lib/cake';
 import { useCake } from '@/store/cake';
@@ -36,6 +37,8 @@ function newOrderRef(): string {
 }
 
 const FORM_KEY = 'banito-checkout-form';
+/** what is typed so far, for this tab only: going back to the cart or refreshing does not empty the form */
+const DRAFT_KEY = 'banito-checkout-draft';
 
 const PENDING_KEY = 'banito-pending-order';
 
@@ -79,10 +82,17 @@ export function Checkout() {
   useEffect(() => {
     setMounted(true);
     try {
-      const saved = JSON.parse(localStorage.getItem(FORM_KEY) || 'null');
-      if (saved) setForm((f) => ({ ...f, name: saved.name ?? '', phone: saved.phone ?? '', address: saved.address ?? '', apartment: saved.apartment ?? '' }));
+      const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null');
+      const saved = draft ?? JSON.parse(localStorage.getItem(FORM_KEY) || 'null');
+      if (saved) setForm((f) => ({ ...f, name: saved.name ?? '', phone: saved.phone ?? '', address: saved.address ?? '', apartment: saved.apartment ?? '', notes: draft?.notes ?? '', payment: draft?.payment in PAYMENT_LABEL ? draft.payment : f.payment }));
     } catch {}
   }, []);
+  const keep = (f: CheckoutForm) => {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(f));
+    } catch {}
+    return f;
+  };
   useEffect(() => {
     // Suggest a branch only when nothing is stored. The first render after a refresh still shows the static page's empty
     // value, so the store itself is asked; otherwise the customer's own choice would be overwritten.
@@ -101,7 +111,7 @@ export function Checkout() {
   const set = (k: keyof CheckoutForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const v = e.target.value;
     if ((k === 'name' || k === 'phone' || k === 'address') && errors[k]) setErrors((er) => ({ ...er, [k]: check(k, v) }));
-    setForm((f) => ({ ...f, [k]: e.target.value }));
+    setForm((f) => keep({ ...f, [k]: v }));
     setErrors((er) => ({ ...er, [k]: undefined }));
   };
 
@@ -256,6 +266,7 @@ export function Checkout() {
     sending.current = false;
     try {
       sessionStorage.removeItem(PENDING_KEY);
+      sessionStorage.removeItem(DRAFT_KEY);
     } catch {}
     clear();
     if (trackToken) {
@@ -284,6 +295,10 @@ export function Checkout() {
 
   return (
     <div className="container-x pb-32 pt-28 md:pt-36">
+      <div className="mb-3 flex flex-wrap gap-x-6">
+        <button type="button" onClick={() => useUI.getState().setCartOpen(true)} className="inline-flex min-h-[44px] items-center text-sm font-semibold text-ivory-200 underline-offset-4 hover:text-ivory hover:underline">← Səbətə qayıt</button>
+        <BackToMenu>Menyuya qayıt</BackToMenu>
+      </div>
       <p className="eyebrow mb-3">Sifariş</p>
       <h1 className="h-display mb-10 text-[clamp(1.4rem,7.4vw,2.25rem)] md:text-6xl">{t.checkout.title}</h1>
       <form onSubmit={submit} noValidate className="grid gap-6 lg:grid-cols-[1fr_420px]">
@@ -328,7 +343,7 @@ export function Checkout() {
             <p className="label">Ödəniş üsulu *</p>
             <div className="grid gap-3 sm:grid-cols-3">
               {(Object.keys(PAYMENT_LABEL) as PaymentMethod[]).map((k) => (
-                <button type="button" key={k} aria-pressed={form.payment === k} onClick={() => setForm((f) => ({ ...f, payment: k }))} className={cx('rounded-2xl border p-4 text-left transition', form.payment === k ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
+                <button type="button" key={k} aria-pressed={form.payment === k} onClick={() => setForm((f) => keep({ ...f, payment: k }))} className={cx('rounded-2xl border p-4 text-left transition', form.payment === k ? 'border-sushi bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
                   <p className="font-medium">{k === 'cash' ? '💵' : k === 'card' ? '💳' : '📲'} {PAYMENT_LABEL[k]}</p>
                   <p className="mt-1 text-xs text-ivory-400">{k === 'cash' ? 'Kuryerə nağd ödəyin' : k === 'card' ? 'Kuryerdə kartla ödəniş' : 'Operator köçürmə məlumatını göndərəcək'}</p>
                 </button>

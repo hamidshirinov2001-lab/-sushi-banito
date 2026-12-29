@@ -26,7 +26,7 @@ function FallbackHero({ frame }: { frame?: React.CSSProperties }) {
       <img
         src="/hero/set-still-840.webp"
         srcSet="/hero/set-still-420.webp 420w, /hero/set-still-640.webp 640w, /hero/set-still-840.webp 840w"
-        sizes="(min-width: 768px) 40vw, 70vw"
+        sizes="(min-width: 768px) 40vw, 58vw"
         width={840}
         height={1052}
         alt=""

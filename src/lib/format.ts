@@ -17,5 +17,4 @@ export function normalizePhone(input: string): string | null {
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
-export const fmtDate = (s: string | Date) =>
-  new Date(s).toLocaleString('az-AZ', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+export { fmtDate } from './dates';

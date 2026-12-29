@@ -1,4 +1,5 @@
 'use client';
+import { fmtDay } from '@/lib/dates';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { isSupabaseConfigured, rpc } from '@/lib/backend';
@@ -19,8 +20,7 @@ const STATUS: Record<string, { label: string; tone: string }> = {
   cancelled: { label: 'Ləğv edildi', tone: 'text-red-300' },
 };
 
-const date = (t: number) =>
-  new Date(t).toLocaleString('az-AZ', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Baku' });
+const date = fmtDay;
 
 /** Adds the lines of a past order back to the cart; items no longer on the menu are skipped and counted. */
 export function reorder(lines: CartLine[]): { added: number; skipped: number } {

@@ -8,6 +8,8 @@ import { money, cx } from '@/lib/format';
 import { PAYMENT_LABEL } from '@/lib/whatsapp';
 import { piecesText, piecesUnknown } from '@/lib/pricing';
 import { useCatalog } from '@/store/catalog';
+import { BackToMenu } from '@/components/ui/BackToMenu';
+import { fmtClock, fmtDate, fmtTime } from '@/lib/dates';
 import { useUI } from '@/store/ui';
 import { siteConfig } from '@/data/site';
 
@@ -71,7 +73,8 @@ function CancelledNotice({ number }: { number?: number | null }) {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a href={`tel:${siteConfig.phone}`} className="btn-ghost">📞 {siteConfig.phoneDisplay}</a>
-          <Link href="/menu" className="btn-primary">Menyuya qayıt</Link>
+          <BackToMenu className="btn-primary">Menyuya qayıt</BackToMenu>
+          <Link href="/" className="btn-ghost">Ana səhifə</Link>
         </div>
       </div>
     </div>
@@ -79,9 +82,7 @@ function CancelledNotice({ number }: { number?: number | null }) {
 }
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-/** the restaurant's clock, whatever the phone's time zone is */
-const BAKU = { timeZone: 'Asia/Baku' } as const;
-const hm = (s?: string) => (s ? new Date(s).toLocaleTimeString('az-AZ', { hour: '2-digit', minute: '2-digit', ...BAKU }) : '');
+const hm = (s?: string) => (s ? fmtTime(s) : '');
 
 function Lookup() {
   const router = useRouter();
@@ -184,6 +185,10 @@ export function Track() {
           <Link href={`/track?t=${last.trackToken}`} className="btn-primary mb-8">Son sifarişimi aç{last.orderNumber ? ` (№${last.orderNumber})` : ''} →</Link>
         )}
         <Lookup />
+        <div className="mt-8 flex flex-wrap gap-3">
+          <BackToMenu className="btn-ghost">← Menyuya qayıt</BackToMenu>
+          <Link href="/" className="btn-ghost">Ana səhifə</Link>
+        </div>
       </div>
     );
   if (state === 'error' && !o)
@@ -274,7 +279,7 @@ export function Track() {
           )}
           <p className="mt-6 text-xs text-ivory-400">
             {o.status === 'completed' ? 'Son vəziyyət.' : 'Səhifə hər 15 saniyədə avtomatik yenilənir.'}
-            {updated && ` Son yoxlama: ${updated.toLocaleTimeString('az-AZ', BAKU)}`}
+            {updated && ` Son yoxlama: ${fmtClock(updated)}`}
             {stale && <span role="status" className="mt-2 block font-medium text-sushi">İnternet bağlantısı kəsilib. Göstərilən vəziyyət son yoxlamadandır.</span>}
           </p>
         </section>
@@ -286,7 +291,7 @@ export function Track() {
             <img src="/brand/logo-square.jpg" alt="Sushi Banito" className="mx-auto h-16 w-16 rounded-xl" />
             <p className="mt-2 font-sans text-base font-extrabold tracking-wide">SUSHİ BANİTO</p>
             <p>{o.branch}</p>
-            <p>{new Date(o.created_at).toLocaleString('az-AZ', BAKU)}</p>
+            <p>{fmtDate(o.created_at)}</p>
             <p className="mt-1 font-sans text-lg font-bold">QƏBZ №{o.order_number}</p>
           </div>
           <div className="my-3 border-t border-dashed border-ink/30" />
@@ -312,8 +317,9 @@ export function Track() {
           <p className="text-center text-[11px]">Təşəkkür edirik! · sushi-banito · +994 51 975 90 38</p>
         </section>
       </div>
-      <div className="mt-8 flex gap-3 print:hidden">
-        <Link href="/menu" className="btn-ghost">Menyuya qayıt</Link>
+      <div className="mt-8 flex flex-wrap gap-3 print:hidden">
+        <BackToMenu className="btn-ghost">← Menyuya qayıt</BackToMenu>
+        <Link href="/" className="btn-ghost">Ana səhifə</Link>
       </div>
     </div>
   );

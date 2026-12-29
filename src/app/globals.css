@@ -3,6 +3,16 @@
 @font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 800; font-display: swap; src: url(/fonts/montserrat-latin-ext-800-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/inter-latin-400-normal.woff2) format('woff2'); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/inter-latin-ext-400-normal.woff2) format('woff2'); unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
+/* only the Azerbaijani letters (Ğ İ Ş Ə) and ₼ of the same fonts: about 1–2 KB instead of 35 KB per weight.
+   Declared last, so these ranges win; any other extended letter still comes from the full latin-ext files. */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/inter-az-400.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/inter-az-500.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/inter-az-600.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/inter-az-700.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/montserrat-az-600.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 700; font-display: swap; src: url(/fonts/montserrat-az-700.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 800; font-display: swap; src: url(/fonts/montserrat-az-800.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 900; font-display: swap; src: url(/fonts/montserrat-az-900.woff2) format('woff2'); unicode-range: U+011E-011F,U+0130,U+015E-015F,U+018F,U+0259,U+20BC; }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

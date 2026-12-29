@@ -7,6 +7,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useCatalog } from '@/store/catalog';
 import { useCart } from '@/store/cart';
 import { useUI } from '@/store/ui';
+import { useBox, type ExtraKey } from '@/store/box';
+import { BackToMenu } from '@/components/ui/BackToMenu';
 import { useT } from '@/i18n';
 import { categories } from '@/data/categories';
 import { unitPrice } from '@/lib/pricing';
@@ -25,7 +27,6 @@ const BuilderScene = dynamic(() => import('@/components/three/BuilderScene'), {
 });
 const CAPACITY = 40;
 
-type ExtraKey = 'soy' | 'wasabi' | 'ginger' | 'sauce';
 const EXTRA_VISUAL: Record<ExtraKey, VisualKind> = { soy: 'soy', wasabi: 'wasabi', ginger: 'ginger', sauce: 'sauce' };
 
 export function Builder() {
@@ -42,11 +43,17 @@ export function Builder() {
     const pick = (v: VisualKind) => products.filter((p) => p.visual === v).sort((a, b) => unitPrice(a) - unitPrice(b))[0]?.id ?? '';
     return Object.fromEntries((Object.keys(EXTRA_VISUAL) as ExtraKey[]).map((k) => [k, pick(EXTRA_VISUAL[k])])) as Record<ExtraKey, string>;
   }, [products]);
-  const [items, setItems] = useState<{ productId: string; qty: number }[]>([]);
-  const [extras, setExtras] = useState<Record<ExtraKey, boolean>>({ soy: true, wasabi: true, ginger: true, sauce: false });
+  // the static page has an empty box; the stored one is shown right after load. A product that has left the menu is not counted.
+  const [mounted, setMounted] = useState(false);
+  const stored = useBox((s) => s.items);
+  const extras = useBox((s) => s.extras);
+  const items = useMemo(() => (mounted ? stored.filter((i) => byId[i.productId]) : []), [mounted, stored, byId]);
+  const setItems = (next: typeof stored | ((prev: typeof stored) => typeof stored)) => useBox.setState((s) => ({ items: typeof next === 'function' ? next(s.items) : next }));
   const [webgl, setWebgl] = useState<boolean | null>(null);
-  const [sheet, setSheet] = useState(false);
+  const sheet = useUI((s) => s.boxSheet);
+  const setSheet = (boxSheet: boolean) => useUI.setState({ boxSheet });
   useEffect(() => {
+    setMounted(true);
     setWebgl(hasWebGL());
   }, []);
 
@@ -84,8 +91,7 @@ export function Builder() {
     addBox([...items, ...extraLines.map((p) => ({ productId: p.id, qty: 1 }))], t.cart.customBox);
     notify(`${t.cart.customBox} — ${totalPieces} ${t.common.pcs}`);
     setItems([]);
-    setSheet(false);
-    setCartOpen(true);
+    setCartOpen(true); // takes the place of the summary sheet
   };
 
   const Summary = (
@@ -122,7 +128,7 @@ export function Builder() {
             const p = byId[EXTRA_ID[k]];
             if (!p) return null;
             return (
-              <button key={k} onClick={() => setExtras((e) => ({ ...e, [k]: !e[k] }))} className={cx('flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition', extras[k] ? 'border-sushi/60 bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
+              <button key={k} onClick={() => useBox.setState((s) => ({ extras: { ...s.extras, [k]: !s.extras[k] } }))} className={cx('flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition', extras[k] ? 'border-sushi/60 bg-sushi/10' : 'border-ivory/10 hover:border-ivory/30')}>
                 <span>{extras[k] ? '✓ ' : '+ '}{p.name.split(' (')[0].trim()}</span>
                 <span className="text-ivory-400">{money(unitPrice(p))}</span>
               </button>
@@ -150,7 +156,8 @@ export function Builder() {
     <div className="container-x pb-32 pt-24 md:pb-10 md:pt-28">
       <div className="mb-6 flex flex-col justify-between gap-2 md:flex-row md:items-end">
         <div>
-          <p className="eyebrow mb-2">3D sushi qutusu</p>
+          <BackToMenu />
+          <p className="eyebrow mb-2 mt-1">3D sushi qutusu</p>
           <h1 className="h-display text-4xl md:text-5xl">{t.builder.title}</h1>
         </div>
         <p className="max-w-md text-sm text-ivory-400">{t.builder.sub}</p>

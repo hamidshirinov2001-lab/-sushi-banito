@@ -7,6 +7,7 @@ import { useUI } from '@/store/ui';
 import { useCake } from '@/store/cake';
 import { CartDrawer } from './CartDrawer';
 import { QuickView } from './QuickView';
+import { OverlayHistory } from './OverlayHistory';
 import { useThemeSync } from '@/lib/theme';
 
 function Toast() {
@@ -77,6 +78,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       {children}
       {!isAdmin && (
         <>
+          <OverlayHistory />
           <CartDrawer />
           <QuickView />
           <Toast />
