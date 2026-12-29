@@ -58,7 +58,7 @@ export function CartDrawer() {
           <motion.aside
             role="dialog"
             aria-label={t.cart.title}
-            className="fixed bottom-0 right-0 top-0 z-[75] flex w-full max-w-[460px] flex-col border-l border-ivory/10 bg-ink-800"
+            className="fixed bottom-0 right-0 top-0 z-[75] flex w-full max-w-[460px] flex-col surface border-l border-ivory/10 bg-ink-800"
             initial={{ x: '100%' }}
             animate={{ x: 0 }}
             exit={{ x: '100%' }}

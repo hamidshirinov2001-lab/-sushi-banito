@@ -10,7 +10,7 @@ export function Footer() {
   const branches = useCatalog((s) => s.branches);
   if (pathname?.startsWith('/admin')) return null;
   return (
-    <footer data-theme="dark" className="relative mt-24 border-t-4 border-sushi bg-shu-900 pb-28 text-ivory pt-16 md:pb-14">
+    <footer data-theme="dark" className="site-footer relative mt-24 pb-28 text-ivory pt-16 md:pb-14">
       <div className="container-x grid gap-12 md:grid-cols-4">
         <div className="md:col-span-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}

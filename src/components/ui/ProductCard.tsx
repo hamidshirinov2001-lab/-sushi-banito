@@ -42,12 +42,12 @@ export function ProductCard({ product, priority }: { product: Product; priority?
   };
 
   return (
-    <article className="relative flex h-full flex-col">
+    <article className="dish relative flex h-full flex-col">
       <button type="button" onClick={open} tabIndex={-1} aria-label={`${product.name}, ətraflı`} className="group block w-[78%] max-w-[210px]">
         <Plate product={product} priority={priority} sizes="(max-width: 768px) 38vw, 210px" className="transition-transform duration-200 [@media(hover:hover)]:group-hover:scale-[1.03]" />
       </button>
       {(badges.length > 0 || off > 0) && (
-        <div className="pointer-events-none absolute left-0 top-0 flex flex-col items-start gap-1">
+        <div className="pointer-events-none absolute left-2 top-2 flex flex-col items-start gap-1">
           {off > 0 && <span className="rounded-full bg-shu px-2 py-0.5 text-[11px] font-semibold text-white">−{off}%</span>}
           {badges.map((b) => <Badge key={b} id={b} />)}
         </div>
@@ -57,7 +57,7 @@ export function ProductCard({ product, priority }: { product: Product; priority?
         onClick={() => toggleFavorite(product.id)}
         aria-pressed={fav}
         aria-label={`${product.name}: seçilmişlərə əlavə et`}
-        className={cx('hit-lg absolute right-0 top-0 grid h-8 w-8 place-items-center rounded-full text-lg leading-none transition-colors', fav ? 'text-sushi' : 'text-ivory-400 hover:text-ivory')}
+        className={cx('hit-lg absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-lg leading-none transition-colors', fav ? 'text-sushi' : 'text-ivory-400 hover:text-ivory')}
       >
         {fav ? '♥' : '♡'}
       </button>
@@ -73,9 +73,9 @@ export function ProductCard({ product, priority }: { product: Product; priority?
         </p>
         {qty > 0 ? (
           <div className="flex h-11 shrink-0 items-center rounded-full bg-sushi text-ink" role="group" aria-label={`${product.name} sayı`}>
-            <button type="button" onClick={() => step(-1)} aria-label={`${product.name}: azalt`} className="h-11 w-9 rounded-full text-xl">−</button>
-            <span className="min-w-5 text-center text-[15px] font-semibold tabular-nums" aria-live="polite">{qty}</span>
-            <button type="button" onClick={() => step(1)} aria-label={`${product.name}: artır`} className="h-11 w-9 rounded-full text-xl">+</button>
+            <button type="button" onClick={() => step(-1)} aria-label={`${product.name}: azalt`} className="h-11 w-7 rounded-full text-xl min-[375px]:w-8 min-[400px]:w-9">−</button>
+            <span className="min-w-4 text-center text-[15px] min-[375px]:min-w-5 font-semibold tabular-nums" aria-live="polite">{qty}</span>
+            <button type="button" onClick={() => step(1)} aria-label={`${product.name}: artır`} className="h-11 w-7 rounded-full text-xl min-[375px]:w-8 min-[400px]:w-9">+</button>
           </div>
         ) : (
           <button type="button" onClick={add} aria-label={`${product.name} səbətə at`} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-sushi text-2xl leading-none text-ink transition active:scale-90 [@media(hover:hover)]:hover:bg-sushi-300">+</button>
