@@ -158,6 +158,17 @@ const rpcs = {
   log_events: () => null,
   cake_config: (a, db) => config(db),
   home_config: (a, db) => homeConfig(db),
+  /** /staging-check/home/: the page as it is with the real data, or filled with clearly marked sample data */
+  staging_home: (a, db) => {
+    db.products = {}; (db.settings ??= {}).home = HOME;
+    if (!a.demo) return 'real';
+    const at = new Date().toISOString(), S = 'https://kpttcgalgkrdpsstgoml.supabase.co/storage/v1/object/public/product-images/products/';
+    const put = (id, set) => (db.products[id] = { at, set });
+    put('seed-super-large-set', { is_bestseller: true }); put('mx65kougprn3y', { is_bestseller: true }); put('mx3ufc1s0ziey', { is_bestseller: true, promo_price: 24.65 });
+    put('seed-extra-large-set', { is_bestseller: true, promo_price: 42.5 }); put('mx4wp75wjkgj4', { promo_price: 6.8, promo_until: new Date(Date.now() + 3 * 864e5).toISOString() });
+    db.settings.home = { instagram: '', promo: 'BANITO10', banners: [{ id: 'sinaq', active: true, title: 'NÜMUNƏ banner', text: 'Bu mətn və bu səhifədəki endirimlər yalnız sınaqdır. Real kampaniyanı admin paneldə özünüz yazırsınız.', button: 'Setlərə bax', href: '/menu/?cat=sets', imageUrl: S + 'seed-super-large-set-1797530768043.png', imageMeta: null }] };
+    return 'demo';
+  },
   check_promo: (a) => (promo(a.p_code, a.p_subtotal) ? { valid: true, type: 'percent', value: 10, min_order: 20, first_order_only: true } : { valid: false }),
   place_order: (a, db) => placeOrder(a.payload, db),
   track_order: (a, db) => trackOrder(a.p_token, db),
