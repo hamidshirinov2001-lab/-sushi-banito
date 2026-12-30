@@ -15,7 +15,7 @@ export function AnimatedPrice({ value, className }: { value: number; className?:
     }
     let raf = 0;
     const step = (t: number) => {
-      const k = Math.min(1, (t - start) / 450);
+      const k = Math.min(1, Math.max(0, (t - start) / 450)); // a busy page can hand over a frame time from before the start
       const e = 1 - Math.pow(1 - k, 3);
       setShown(a + (b - a) * e);
       if (k < 1) raf = requestAnimationFrame(step);
