@@ -18,6 +18,7 @@ import { THEME_SCRIPT } from '@/lib/themeScript';
 import { SITE_URL } from '@/lib/format';
 import { OG } from '@/lib/seo';
 import { defaultBranches } from '@/data/delivery';
+import { siteConfig } from '@/data/site';
 import { isUnsettled } from '@/lib/settled';
 
 export const metadata: Metadata = {
@@ -54,6 +55,7 @@ const jsonLd = {
   acceptsReservations: false,
   hasMenu: `${SITE_URL}/menu/`,
   foundingDate: '2019',
+  sameAs: [`https://www.instagram.com/${siteConfig.instagram.slice(1)}/`],
   logo: `${SITE_URL}/brand/logo-square.jpg`,
   image: `${SITE_URL}/og.jpg`,
   department: defaultBranches.map((b) => ({

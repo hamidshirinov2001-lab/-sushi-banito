@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useCake } from '@/store/cake';
+import { useInstagram } from '@/store/home';
 import { useCatalog } from '@/store/catalog';
 import { hoursLabel } from '@/lib/hours';
 import { PrivacyToggle } from './PrivacyToggle';
@@ -12,6 +13,7 @@ export function Footer() {
   const pathname = usePathname();
   const branches = useCatalog((s) => s.branches);
   const cakes = useCake((s) => Boolean(s.config?.enabled));
+  const insta = useInstagram();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (pathname?.startsWith('/admin')) return null;
@@ -42,6 +44,7 @@ export function Footer() {
           <ul className="text-sm text-ivory-200">
             <li><a href="tel:+994519759038" className="inline-flex min-h-[44px] items-center hover:text-sushi">+994 51 975 90 38</a></li>
             <li><a href="https://wa.me/994519759038" target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-sushi">WhatsApp</a></li>
+            {mounted && insta && <li><a href={insta.url} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center hover:text-sushi">Instagram {insta.name}</a></li>}
             <li><Link href="/menu" className="inline-flex min-h-[44px] items-center hover:text-sushi">Menyu</Link></li>
             <li><Link href="/builder" className="inline-flex min-h-[44px] items-center hover:text-sushi">Öz qutunu qur</Link></li>
             {mounted && cakes && <li><Link href="/sushi-cake" className="inline-flex min-h-[44px] items-center hover:text-sushi">Sushi tort sifarişi</Link></li>}

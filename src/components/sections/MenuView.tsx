@@ -10,7 +10,6 @@ import { BURGERS, HOT_ROLLS, inTab, isBurger, isDiscounted, isHotRoll } from '@/
 import { cx } from '@/lib/format';
 import { saveMenuPlace, takeMenuPosition } from '@/lib/menuReturn';
 import { ProductCard } from '@/components/ui/ProductCard';
-import { hasPhoto } from '@/components/ui/ProductImage';
 import { CategoryTabs } from '@/components/ui/CategoryTabs';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { EmptyBox } from '@/components/ui/bits';
@@ -236,7 +235,7 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
       <div ref={top} />
       {list.length > 0 && (
         <p className="pt-2.5 text-[13px] text-ivory-400" role="status">
-          {list.length} məhsul{list.some((p) => !hasPhoto(p)) && '. Fotosu olmayanlar illüstrasiyadır.'}
+          {list.length} məhsul
         </p>
       )}
 

@@ -6,13 +6,14 @@ import { useCatalog } from '@/store/catalog';
 import { useCart } from '@/store/cart';
 import { useCake } from '@/store/cake';
 import { useUI } from '@/store/ui';
-import { safeHref, instagramUrl, useHome, type Banner } from '@/store/home';
+import { safeHref, useHome, useInstagram, type Banner } from '@/store/home';
 import { promotions, siteConfig } from '@/data/site';
 import { BURGERS, HOT_ROLLS, inTab, isDiscounted } from '@/lib/menu';
 import { money, cx } from '@/lib/format';
 import { branchStatus, closedNote, hoursLabel, openLabel, publicAddress, publicCoverage, useNow } from '@/lib/hours';
-import type { Product } from '@/lib/types';
+import type { Product, VisualKind } from '@/lib/types';
 import { hasPhoto, ProductImage } from '@/components/ui/ProductImage';
+import { PhotoPlaceholder } from '@/components/ui/PhotoPlaceholder';
 import { discountOf, ProductCard } from '@/components/ui/ProductCard';
 import { CakePlan } from '@/components/cake/CakePlan';
 import { demoCake } from '@/components/cake/CakeTeaser';
@@ -20,6 +21,27 @@ import { HERO_PRODUCT } from './Hero';
 import { BuyButton } from './BuyButton';
 import { Head, PriceLine } from './parts';
 import { useHydrated } from './useHydrated';
+
+/**
+ * Which products stand where, decided once for the whole page so that a photo is not repeated: the hero, a discount card,
+ * a set and a roll each keep their own picture, and a category tile only takes a photo nobody else uses.
+ * Only a product the restaurant marked as a bestseller may appear twice.
+ */
+function plan(products: Product[]) {
+  const free = (p: Product) => p.id !== HERO_PRODUCT && !isDiscounted(p);
+  const sets = products.filter((p) => p.category === 'sets');
+  const best = sets.filter((p) => p.isBestseller);
+  const list = (best.length ? best : sets.filter(free).sort((a, b) => Number(hasPhoto(b)) - Number(hasPhoto(a)) || Number(b.pieces > 0) - Number(a.pieces > 0) || a.sort - b.sort)).slice(0, 8);
+  const big = list.filter(hasPhoto).slice(0, 4);
+  const found = products.filter((p) => p.category === 'rolls' && hasPhoto(p) && free(p)).sort((a, b) => Number(b.isBestseller) - Number(a.isBestseller) || a.sort - b.sort).slice(0, 3);
+  const rolls = found.length > 1 ? found : [];
+  const used = new Set([HERO_PRODUCT, ...big.map((p) => p.id), ...rolls.map((p) => p.id), ...products.filter(isDiscounted).map((p) => p.id)]);
+  return { sets: { marked: best.length > 0, total: sets.length, big, rows: list.filter((p) => !big.includes(p)) }, rolls, used };
+}
+const usePlan = () => {
+  const products = useCatalog((s) => s.products);
+  return useMemo(() => plan(products), [products]);
+};
 
 const pieces = (p: Product) => (p.pieces > 0 ? `${p.pieces} ədəd` : 'Set');
 
@@ -96,20 +118,16 @@ function SetRow({ p }: { p: Product }) {
  * Until then the same place shows sets from the menu under a neutral title; popularity is never made up.
  */
 export function Sets() {
-  const products = useCatalog((s) => s.products);
-  const { marked, big, rows, total } = useMemo(() => {
-    const sets = products.filter((p) => p.category === 'sets');
-    const best = sets.filter((p) => p.isBestseller);
-    const list = (best.length ? best : [...sets].sort((a, b) => Number(hasPhoto(b)) - Number(hasPhoto(a)) || Number(a.id === HERO_PRODUCT) - Number(b.id === HERO_PRODUCT) || Number(b.pieces > 0) - Number(a.pieces > 0) || a.sort - b.sort)).slice(0, 8);
-    const withPhoto = list.filter(hasPhoto).slice(0, 4);
-    return { total: sets.length, marked: best.length > 0, big: withPhoto, rows: list.filter((p) => !withPhoto.includes(p)) };
-  }, [products]);
+  const { marked, big, rows, total } = usePlan().sets;
+  const single = big.length === 1 && rows.length > 0; // one large photo with the list beside it
   if (!big.length && !rows.length) return null;
   return (
     <section id="sets" className="container-x scroll-mt-20 pt-16 md:pt-28">
       <Head title={marked ? 'Ən çox seçilən setlər' : 'Süfrə üçün setlər'} text={marked ? undefined : `Menyuda ${total} set var. Seç, birbaşa səbətə at.`} href="/menu/?cat=sets" link="Bütün setlər" />
-      {big.length > 0 && <div className={cx('grid gap-x-6 gap-y-9', big.length > 1 && 'md:grid-cols-2')}>{big.map((p) => <BigSet key={p.id} p={p} />)}</div>}
-      {rows.length > 0 && <ul className={cx('grid border-b border-ivory/10 md:grid-cols-2 md:gap-x-10', big.length > 0 && 'mt-9 md:mt-12')}>{rows.map((p) => <SetRow key={p.id} p={p} />)}</ul>}
+      <div className={cx(single && 'md:grid md:grid-cols-[1.15fr_1fr] md:items-start md:gap-x-10 lg:gap-x-14')}>
+        {big.length > 0 && <div className={cx('grid gap-x-6 gap-y-9', big.length > 1 && 'md:grid-cols-2')}>{big.map((p) => <BigSet key={p.id} p={p} />)}</div>}
+        {rows.length > 0 && <ul className={cx('grid border-b border-ivory/10', single ? 'mt-9 md:mt-0' : 'md:grid-cols-2 md:gap-x-10', big.length > 1 && 'mt-9 md:mt-12')}>{rows.slice(0, single ? 6 : 8).map((p) => <SetRow key={p.id} p={p} />)}</ul>}
+      </div>
     </section>
   );
 }
@@ -194,13 +212,13 @@ export function Offers() {
 }
 
 /* ------------------------------------------------------------------ categories */
-const CATS: { tab: string; name: string; pick?: string[]; visual?: string }[] = [
-  { tab: 'sets', name: 'Sushi setlər', pick: ['seed-extra-large-set', 'seed-super-large-set'] },
-  { tab: 'rolls', name: 'Filadelfiya və digər rollar', pick: ['mx4wp75wjkgj4'] },
-  { tab: HOT_ROLLS, name: 'İsti rollar' },
-  { tab: BURGERS, name: 'Sushi burger' },
-  { tab: 'snacks', name: 'Qəlyanaltılar' },
-  { tab: 'drinks', name: 'Sous və içkilər', visual: 'wasabi' },
+const CATS: { tab: string; name: string; kind: VisualKind }[] = [
+  { tab: 'sets', name: 'Sushi setlər', kind: 'set' },
+  { tab: 'rolls', name: 'Filadelfiya və digər rollar', kind: 'philadelphia' },
+  { tab: HOT_ROLLS, name: 'İsti rollar', kind: 'hot-salmon' },
+  { tab: BURGERS, name: 'Sushi burger', kind: 'burger' },
+  { tab: 'snacks', name: 'Qəlyanaltılar', kind: 'snack' },
+  { tab: 'drinks', name: 'Sous və içkilər', kind: 'drink' },
 ];
 
 function MenuSearch() {
@@ -214,36 +232,33 @@ function MenuSearch() {
   );
 }
 
-/** The picture is always a product of that category: its own photo where there is one, otherwise the menu's illustration. */
+/** A tile shows a photo of its own category only if the page has not used it yet; otherwise a neutral line drawing. */
 export function Categories() {
   const products = useCatalog((s) => s.products);
+  const { used } = usePlan();
   const tiles = CATS.flatMap((c) => {
     const items = products.filter((p) => inTab(p, c.tab));
-    const sample = c.pick?.map((id) => items.find((p) => p.id === id)).find((p) => p && hasPhoto(p)) ?? items.find(hasPhoto) ?? items.find((p) => p.visual === c.visual) ?? items[0];
-    return sample ? [{ ...c, items, sample }] : [];
+    return items.length ? [{ ...c, count: items.length, photo: items.find((p) => hasPhoto(p) && !used.has(p.id)) }] : [];
   });
   if (!tiles.length) return null;
   return (
     <section className="container-x pt-16 md:pt-28">
       <Head title="Nə istəyirsən?" href="/menu/" link="Bütün menyu" />
       <MenuSearch />
-      <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
-        {tiles.map(({ tab, name, items, sample }, i) => {
-          const photo = hasPhoto(sample);
-          return (
-            <li key={tab} className={cx('rv', i < 2 && 'col-span-2')}>
-              <Link href={`/menu/?cat=${tab}`} className="group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] bg-ink-800">
-                <span className={cx('tile-bg relative block w-full overflow-hidden', i < 2 ? 'aspect-[16/10] md:aspect-[16/9]' : 'aspect-square')}>
-                  <ProductImage product={sample} sizes={i < 2 ? '(min-width: 768px) 50vw, 100vw' : '(min-width: 768px) 18vw, 40vw'} className={cx('transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.04]', !photo && 'p-3 md:p-6')} />
-                </span>
-                <span className="flex flex-1 items-start justify-between gap-2 p-4 md:p-5">
-                  <span className={cx('font-display font-bold leading-snug', i < 2 ? 'text-lg md:text-2xl' : 'text-[15px] md:text-lg')}>{name}</span>
-                  <span className="mt-0.5 shrink-0 text-sm tabular-nums text-ivory-400" aria-label={`${items.length} məhsul`}>{items.length}</span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
+      <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">
+        {tiles.map(({ tab, name, kind, count, photo }) => (
+          <li key={tab} className="rv">
+            <Link href={`/menu/?cat=${tab}`} className="group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] bg-ink-800">
+              <span className="tile-bg relative block aspect-[4/3] w-full overflow-hidden md:aspect-[16/9]">
+                {photo ? <ProductImage product={photo} sizes="(min-width: 768px) 33vw, 50vw" className="transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.04]" /> : <PhotoPlaceholder kind={kind} className="p-2" />}
+              </span>
+              <span className="flex flex-1 items-start justify-between gap-2 p-4 md:p-5">
+                <span className="font-display text-[15px] font-bold leading-snug md:text-xl">{name}</span>
+                <span className="mt-0.5 shrink-0 text-sm tabular-nums text-ivory-400" aria-label={`${count} məhsul`}>{count}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
       </ul>
     </section>
   );
@@ -251,10 +266,9 @@ export function Categories() {
 
 /* ------------------------------------------------------------------ rolls with their own photos, on paper */
 export function RollPhotos() {
-  const products = useCatalog((s) => s.products);
   const open = useUI((s) => s.openQuickView);
-  const list = products.filter((p) => p.category === 'rolls' && hasPhoto(p)).sort((a, b) => Number(b.isBestseller) - Number(a.isBestseller) || a.sort - b.sort).slice(0, 3);
-  if (list.length < 2) return null;
+  const list = usePlan().rolls;
+  if (!list.length) return null;
   return (
     <section className="washi mt-16 py-14 md:mt-28 md:py-24">
       <div className="container-x">
@@ -340,7 +354,7 @@ export function Delivery() {
   const setZone = useCart((s) => s.setZone);
   const branchId = useCart((s) => s.branchId);
   const setBranch = useCart((s) => s.setBranch);
-  const insta = useHome((s) => instagramHandle(s.config?.instagram));
+  const insta = useInstagram();
   const sel = ready ? zones.find((z) => z.id === zoneId) : undefined;
   const groups = useMemo(() => {
     const m = new Map<number, typeof zones>();
@@ -396,13 +410,6 @@ export function Delivery() {
     </section>
   );
 }
-const memo: { s?: string; v: ReturnType<typeof instagramUrl> } = { v: null };
-/** a stable object for the same text, so the store selector does not re-render the page */
-function instagramHandle(s?: string) {
-  if (memo.s !== s) Object.assign(memo, { s, v: s ? instagramUrl(s) : null });
-  return memo.v;
-}
-
 /** Reads what the owner manages for this page; small request, right after the page itself. */
 export function HomeData() {
   useEffect(() => {

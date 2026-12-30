@@ -396,6 +396,19 @@ export const CAKE_ERRORS: Record<string, string> = {
   cake_duplicate: 'Bu tort artıq sifariş edilib. “Sifarişlərim” bölməsinə baxın. Yeni tort üçün onu yenidən hazırlayın.',
 };
 
+/** Payment details a customer can act on. An empty or very short text is treated as "not written yet". */
+export const payInfoReady = (s?: string | null) => (s ?? '').trim().length >= 10;
+/** A card number that looks mistyped (staff only see this as a warning); null = nothing suspicious. */
+export function payInfoDoubt(s: string): string | null {
+  for (const [m] of s.matchAll(/\d(?:[ -]?\d){12,18}/g)) {
+    const n = m.replace(/\D/g, '');
+    if (n.startsWith('994')) continue; // a phone number
+    const luhn = [...n].reverse().reduce((t, c, i) => t + (i % 2 ? (Number(c) * 2 > 9 ? Number(c) * 2 - 9 : Number(c) * 2) : Number(c)), 0) % 10 === 0;
+    if (n.length !== 16 || !luhn) return `Kart nömrəsini yoxlayın: ${n.length !== 16 ? `${n.length} rəqəm yazılıb, 16 olmalıdır` : 'rəqəmlərdə səhv ola bilər'}.`;
+  }
+  return null;
+}
+
 /** Payment is a status of its own (cake_orders.payment_status), next to the order status (orders.status). */
 export type CakePayment = 'none' | 'awaiting' | 'paid' | 'refunded';
 export const PAYMENT_STATUS: Record<CakePayment, { label: string; admin: string }> = {
@@ -417,7 +430,7 @@ export const FLOW_ERRORS: Record<string, string> = {
   cake_missing: 'Bu sifarişdə sushi tort yoxdur.',
   cake_date: 'Tarix sorğunun göndərildiyi gündən ən azı 2 gün sonra olmalıdır.',
   cake_price: 'Yekun məbləği yoxlayın: çatdırılmadan çox olmalıdır, qəpik iki rəqəmdən artıq yazılmır.',
-  cake_payment_info: 'Müştəri üçün ödəniş məlumatını yazın.',
+  cake_payment_info: 'Ödəniş məlumatını tam yazın: hara və necə ödəmək lazımdır.',
   invalid_branch: 'Filial seçin.',
   forbidden: 'Bu əməliyyat üçün admin girişi lazımdır.',
 };

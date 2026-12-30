@@ -1,5 +1,6 @@
 'use client';
-/* Light/dark theme. The choice is kept in this browser only. Order: the visitor's own choice → the device setting → light.
+/* Light/dark theme. The choice is kept in this browser only. Order: the visitor's own choice → light.
+ * The device's dark mode is deliberately not followed: iPhones in dark mode got another look than every other phone.
  * The homepage, the 3D box builder and the admin panel were designed dark and stay dark; everything else follows the theme. */
 import { useCallback, useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 import { ALWAYS_DARK, KEY } from './themeScript';
@@ -10,24 +11,20 @@ export const isThemed = (path: string | null) => !new RegExp(ALWAYS_DARK).test(p
 
 let chosen: Theme | null = null; // used when the browser refuses to store the choice (private mode)
 const listeners = new Set<() => void>();
-const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 function preferred(): Theme {
   try {
     const s = localStorage.getItem(KEY);
     if (s === 'light' || s === 'dark') return s;
   } catch {}
-  return chosen ?? (systemDark().matches ? 'dark' : 'light');
+  return chosen ?? 'light';
 }
 
 function subscribe(cb: () => void) {
   listeners.add(cb);
-  const mq = systemDark();
-  mq.addEventListener?.('change', cb);
   window.addEventListener('storage', cb); // changed in another tab
   return () => {
     listeners.delete(cb);
-    mq.removeEventListener?.('change', cb);
     window.removeEventListener('storage', cb);
   };
 }

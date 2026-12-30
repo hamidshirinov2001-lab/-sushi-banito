@@ -106,7 +106,7 @@ export function Products({ sb }: { sb: SB }) {
                     {p.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={p.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" />
-                    ) : <span className="grid h-10 w-10 place-items-center rounded-lg bg-ink-900 font-jp text-xs text-ivory-400">3D</span>}
+                    ) : <span className="grid h-10 w-10 place-items-center rounded-lg bg-ink-900 text-center text-[9px] leading-tight text-ivory-400">foto yox</span>}
                     <div>
                       <p className="font-medium">{p.name}</p>
                       <p className="text-xs text-ivory-400">{p.badges.join(', ')}{p.isPlaceholder && <span className="ml-1 text-leaf">· təsdiqlənməyib</span>}</p>
@@ -160,7 +160,7 @@ export function Products({ sb }: { sb: SB }) {
                   {progress && <span className="text-xs text-ivory-400" role="status">{progress}</span>}
                   {edit.imageMeta && !progress && <span className="text-xs text-ivory-400">Orijinal saxlanılıb · {edit.imageMeta.widths.length} ölçü · {edit.imageMeta.avif ? 'AVIF + WebP' : 'WebP'}</span>}
                 </div>
-                <p className="mt-1 text-xs text-ivory-400">Şəkil olmasa, məhsul 3D modeldən avtomatik göstərilir.</p>
+                <p className="mt-1 text-xs text-ivory-400">Şəkil olmasa, saytda neytral işarə göstərilir.</p>
               </div>
               <div className="md:col-span-2 flex flex-wrap gap-2">
                 {BADGES.map(([b, l]) => (

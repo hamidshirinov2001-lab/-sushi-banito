@@ -12,7 +12,7 @@ import {
   THEMES, TYPE_INFO, typeName, typeRange, type CakeConfig, type CakeDesign, type CakePattern, type CakeTheme,
 } from '@/lib/cake';
 import type { Product } from '@/lib/types';
-import { ProductImage, hasPhoto } from '@/components/ui/ProductImage';
+import { ProductImage } from '@/components/ui/ProductImage';
 import { AnimatedPrice } from '@/components/ui/AnimatedPrice';
 import { Qty } from '@/components/ui/bits';
 import { CakePlan } from './CakePlan';
@@ -284,7 +284,6 @@ function RollStep({ d, options, setQty, config, count }: { d: CakeDesign; option
         })}
       </ul>
       {!list.length && <p className="py-6 text-center text-sm text-ivory-400">Bu bölmədə tort üçün məhsul yoxdur.</p>}
-      {list.some((p) => !hasPhoto(p)) && <p className="mt-2 text-xs text-ivory-400">Fotosu olmayan məhsullar illüstrasiya ilə göstərilir.</p>}
     </>
   );
 }

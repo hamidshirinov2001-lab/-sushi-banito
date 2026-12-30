@@ -84,7 +84,7 @@ function Sheet({ product }: { product: Product }) {
         <div className="overflow-y-auto md:grid md:grid-cols-2 md:items-center">
           <div className="px-6 pb-2 pt-8 md:p-10">
             <Plate product={product} priority large sizes="(max-width: 768px) 62vw, 300px" className="mx-auto w-[62vw] max-w-[260px] md:w-full md:max-w-[300px]" />
-            {!hasPhoto(product) && <p className="mt-3 text-center text-xs text-ivory-400">İllüstrasiya. Bu məhsulun fotosu hələ yoxdur.</p>}
+            {!hasPhoto(product) && <p className="mt-3 text-center text-xs text-ivory-400">Bu məhsulun fotosu hələ yoxdur.</p>}
           </div>
           <div className="px-6 pb-5 pt-3 md:py-12 md:pl-2 md:pr-10">
             <p className="text-sm font-medium text-ivory-400">{categoryById[product.category]?.name}</p>
