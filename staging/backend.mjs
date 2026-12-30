@@ -18,14 +18,14 @@ const zones = free.map(([id, name, fee], sort) => ({ id, name, fee, active: true
 const branches = [['hezi-aslanov', 'Sushi Banito – Həzi Aslanov'], ['yasamal', 'Sushi Banito – Yasamal']].map(([id, name]) => ({
   id, name, address: 'SINAQ ünvanı', phone: '+000', whatsapp: '000000000000', hours: '', coverage: '', zone_ids: [], available: true, is_placeholder: true, open_time: null, close_time: null,
 }));
-const HOME = { banners: [], instagram: '', promo: 'BANITO10' };
+const HOME = { banners: [], instagram: '@sushibanito.az', promo: 'BANITO10' };
 /** marks, promotional prices and their end typed in the test admin: kept in this preview only */
 const FIELDS = ['is_bestseller', 'promo_price', 'promo_until', 'badges'];
 const menu = (db) => products.map((p) => ({ active: true, updated_at: db.products?.[p.id]?.at ?? '1', ...p, ...db.products?.[p.id]?.set }));
 /** the same rule as supabase/phase6/migration.sql */
 const running = (x) => x.promo_price > 0 && !(x.promo_until && Date.parse(x.promo_until) <= Date.now());
 const charged = (x) => (running(x) ? Number(x.promo_price) : x.price);
-const homeConfig = (db) => { const h = db.settings?.home ?? HOME; return { banners: (h.banners ?? []).filter((b) => b.active === true && String(b.title || '').trim()).map(({ active, ...b }) => b), instagram: h.instagram ?? '', promo: String(h.promo || '').trim().toUpperCase() === 'BANITO10' ? { code: 'BANITO10', type: 'percent', value: 10, min_order: 20, first_order_only: true, expires_at: null } : null }; };
+const homeConfig = (db) => { const h = db.settings?.home ?? HOME; return { banners: (h.banners ?? []).filter((b) => b.active === true && String(b.title || '').trim()).map(({ active, ...b }) => b), instagram: h.instagram ?? null, promo: String(h.promo || '').trim().toUpperCase() === 'BANITO10' ? { code: 'BANITO10', type: 'percent', value: 10, min_order: 20, first_order_only: true, expires_at: null } : null }; };
 const round = (n) => Math.round(n * 100) / 100;
 const fail = (m) => { throw new Error(m); };
 
@@ -166,7 +166,7 @@ const rpcs = {
     const put = (id, set) => (db.products[id] = { at, set });
     put('seed-super-large-set', { is_bestseller: true }); put('mx65kougprn3y', { is_bestseller: true }); put('mx3ufc1s0ziey', { is_bestseller: true, promo_price: 24.65 });
     put('seed-extra-large-set', { is_bestseller: true, promo_price: 42.5 }); put('mx4wp75wjkgj4', { promo_price: 6.8, promo_until: new Date(Date.now() + 3 * 864e5).toISOString() });
-    db.settings.home = { instagram: '', promo: 'BANITO10', banners: [{ id: 'sinaq', active: true, title: 'NÜMUNƏ banner', text: 'Bu mətn və bu səhifədəki endirimlər yalnız sınaqdır. Real kampaniyanı admin paneldə özünüz yazırsınız.', button: 'Setlərə bax', href: '/menu/?cat=sets', imageUrl: S + 'seed-super-large-set-1797530768043.png', imageMeta: null }] };
+    db.settings.home = { instagram: '@sushibanito.az', promo: 'BANITO10', banners: [{ id: 'sinaq', active: true, title: 'NÜMUNƏ banner', text: 'Bu mətn və bu səhifədəki endirimlər yalnız sınaqdır. Real kampaniyanı admin paneldə özünüz yazırsınız.', button: 'Setlərə bax', href: '/menu/?cat=sets', imageUrl: S + 'seed-super-large-set-1797530768043.png', imageMeta: null }] };
     return 'demo';
   },
   check_promo: (a) => (promo(a.p_code, a.p_subtotal) ? { valid: true, type: 'percent', value: 10, min_order: 20, first_order_only: true } : { valid: false }),
