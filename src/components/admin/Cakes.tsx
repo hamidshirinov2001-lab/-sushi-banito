@@ -81,7 +81,7 @@ function Requests({ sb, branches }: { sb: SB; branches: { id: string; name: stri
                 <span className="font-display">{money(Number(o.total))}</span>
                 <span className="flex flex-wrap gap-1.5"><span className={cx('rounded-full px-3 py-1 text-xs', st[2])}>{st[1]}</span><span className={cx('rounded-full px-3 py-1 text-xs', PAY_CLS[payOf(c)])}>{PAYMENT_STATUS[payOf(c)].admin}</span>{c.needs_change && <span className="rounded-full bg-amber-400/20 px-3 py-1 text-xs text-amber-300">Dəyişiklik lazımdır</span>}</span>
               </button>
-              {open === c.id && <Request key={`${c.id}${c.updated_at}${o.status}`} sb={sb} c={c} branches={branches} info={pay.data?.value?.info ?? ''} run={run} />}
+              {open === c.id && <Request key={`${c.id}${o.status}${payOf(c)}`} sb={sb} c={c} branches={branches} info={pay.data?.value?.info ?? ''} run={run} />}
             </div>
           );
         })}
