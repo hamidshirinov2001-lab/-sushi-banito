@@ -12,7 +12,8 @@ export type CakePattern = 'rings' | 'slices' | 'mix' | 'spiral';
 export type CakeTheme = 'birthday' | 'minimal' | 'romantic' | 'celebration';
 export type CakePlate = 'slate' | 'ceramic' | 'wood';
 export type CakeBase = 'burgundy' | 'ivory' | 'gold' | 'green';
-export type DecorationId = 'topper' | 'candles' | 'lettering' | 'ornaments';
+/** decorations the preview can draw; the owner may add others in the admin panel, which are listed and priced but not drawn */
+export const DRAWN: Record<string, string> = { topper: 'Ad günü topperi', candles: 'Şamlar', lettering: 'Yazı lövhəsi', ornaments: 'Bayram bəzəkləri' };
 
 export interface CakeItem {
   productId: string;
@@ -48,7 +49,7 @@ export interface CakeConfig {
   types: { id: CakeType; on: boolean; min: number; max: number }[];
   plates: { id: CakePlate; on: boolean }[];
   bases: { id: CakeBase; on: boolean }[];
-  decorations: { id: DecorationId; name: string; price: number; on: boolean }[];
+  decorations: { id: string; name: string; price: number; on: boolean }[];
   inscription: { on: boolean; max: number };
 }
 
@@ -116,7 +117,7 @@ export interface CakeCount {
   rolls: number;
   pieces: number;
   hasSet: boolean;
-  /** the minimum (7 rolls, or one set of 60+ pieces) is met */
+  /** the minimum (enough rolls, or one big set) is met */
   enough: boolean;
   /** rolls still missing for the roll route */
   missingRolls: number;
@@ -160,7 +161,7 @@ export function cakeProblem(d: CakeDesign, byId: Record<string, Product>, cfg: C
   if (!type) return { step: 1, text: 'Seçdiyiniz tort növü hazırda təklif olunmur. Başqa növ seçin.' };
   if (d.items.some((i) => !eligible(byId[i.productId], cfg))) return { step: 2, text: 'Seçdiyiniz məhsullardan biri artıq tort üçün təklif olunmur. Seçimi yeniləyin.' };
   const c = countCake(d.items, byId, cfg);
-  if (!c.enough) return { step: 2, text: minimumText(cfg) };
+  if (!c.enough) return { step: 2, text: minimumText(cfg, Object.values(byId).some((p) => p.category === 'sets' && eligible(p, cfg))) };
   const fit = fitProblem(d, c.pieces, cfg);
   if (fit) return { step: 1, text: fit.text };
   if (!cfg.plates.some((x) => x.id === d.plate && x.on) || !cfg.bases.some((x) => x.id === d.base && x.on)) return { step: 3, text: 'Seçdiyiniz boşqab və ya altlıq hazırda yoxdur. Başqasını seçin.' };
@@ -171,7 +172,8 @@ export function cakeProblem(d: CakeDesign, byId: Record<string, Product>, cfg: C
   if (d.inscription.trim() && (!cfg.inscription.on || d.inscription.trim().length > cfg.inscription.max)) return { step: 4, text: 'Yazını qısaldın.' };
   return null;
 }
-export const minimumText = (cfg: CakeConfig) => `Minimum sifariş: ${cfg.min_rolls} roll və ya ən azı ${cfg.min_set_pieces} ədədlik set.`;
+/** `sets`: whether a set can be chosen at all; without one only the roll route is mentioned */
+export const minimumText = (cfg: CakeConfig, sets = true) => `Minimum sifariş: ${cfg.min_rolls} roll${sets ? ` və ya ən azı ${cfg.min_set_pieces} ədədlik set` : ''}.`;
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
 export const azDate = (iso: string) => (/^\d{4}-\d\d-\d\d/.test(iso) ? `${Number(iso.slice(8, 10))} ${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : iso);
 
@@ -383,7 +385,7 @@ export const CAKE_ERRORS: Record<string, string> = {
   cake_type: 'Seçdiyiniz tort növü hazırda təklif olunmur. Tortu redaktə edin.',
   cake_design: 'Seçdiyiniz dizayn hazırda təklif olunmur. Tortu redaktə edin.',
   cake_occasion: 'Tort üçün münasibəti seçin.',
-  cake_minimum: 'Tort üçün minimum: 7 roll və ya ən azı 60 ədədlik set.',
+  cake_minimum: 'Tort üçün minimum say yığılmayıb. Tortu redaktə edin.',
   cake_product: 'Tortdakı bir məhsul artıq təklif olunmur. Tortu redaktə edin.',
   cake_quantity: 'Tortdakı məhsul sayını yoxlayın.',
   cake_capacity: 'Seçim bu tort növünə sığmır. Tortu redaktə edin.',

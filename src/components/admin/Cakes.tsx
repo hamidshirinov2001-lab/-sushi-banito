@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useMemo, useState } from 'react';
 import { cx, fmtDate, money } from '@/lib/format';
-import { azDate, bakuDay, BASES, flowError, PAYMENT_STATUS, GEOMETRY_RANGE, occasionName, PATTERNS, PLATE_NAME, THEMES, TYPE_INFO, typeName, type CakeConfig, type CakeDesign, type CakePayment } from '@/lib/cake';
+import { azDate, bakuDay, BASES, DRAWN, flowError, PAYMENT_STATUS, GEOMETRY_RANGE, occasionName, PATTERNS, PLATE_NAME, THEMES, TYPE_INFO, typeName, type CakeConfig, type CakeDesign, type CakePayment } from '@/lib/cake';
 import { CakePlan } from '@/components/cake/CakePlan';
 import { CakePreview } from '@/components/cake/CakePreview';
 import { ErrorNote, Panel, useQuery, type SB } from './shared';
@@ -272,25 +272,28 @@ function Settings({ sb }: { sb: SB }) {
   const [draft, setDraft] = useState<CakeConfig | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const c: CakeConfig | null = draft ?? cfg.data?.value ?? null;
+  const c: CakeConfig | null = draft ?? (cfg.data?.value ? { ...cfg.data.value, fee: Number(cfg.data.value.fee ?? 20) } : null);
   if (cfg.error || prods.error) return <Panel><ErrorNote error={cfg.error ?? prods.error} /></Panel>;
   if (!c || !prods.data) return <Panel>{cfg.data === null && !cfg.loading ? <p className="text-sm">Sushi tort bazaya hələ quraşdırılmayıb (supabase/phase4/migration.sql).</p> : <div className="shimmer h-40 rounded-2xl" />}</Panel>;
   const set = (p: Partial<CakeConfig>) => { setMsg(null); setDraft({ ...c, ...p }); };
   const row = <K extends 'types' | 'plates' | 'bases' | 'decorations'>(k: K, id: string, p: object) => set({ [k]: (c[k] as any[]).map((x) => (x.id === id ? { ...x, ...p } : x)) } as Partial<CakeConfig>);
   /** why a product cannot be used at all, whatever the owner chooses */
-  const reason = (p: any) => (p.pieces < 2 ? 'ədəd sayı yazılmayıb' : p.category === 'sets' && p.pieces < c.min_set_pieces ? `${p.pieces} ədəd, ${c.min_set_pieces}-dan az` : null);
+  const reason = (p: any) => (p.pieces === 1 ? '1 ədəddir, torta düzülmür' : p.pieces < 2 ? 'ədəd sayı yazılmayıb' : p.category === 'sets' && p.pieces < c.min_set_pieces ? `${p.pieces} ədəd, ${c.min_set_pieces}-dan az` : null);
   const usable = c.products.filter((id) => { const p = prods.data!.find((x) => x.id === id); return p && !reason(p); });
   const range = (id: string) => GEOMETRY_RANGE[(id === 'custom' ? 'heart' : id) as keyof typeof GEOMETRY_RANGE];
   const save = async () => {
     const bad = !Number.isInteger(c.lead_days) || c.lead_days < 2 || c.lead_days > 30 ? 'Hazırlıq müddəti 2–30 gün olmalıdır'
+      : !(c.fee >= 0 && c.fee <= 1000) || Math.round(c.fee * 100) / 100 !== c.fee ? 'Hazırlanma haqqını yoxlayın (0–1000 ₼)'
+      : !Number.isInteger(c.min_rolls) || c.min_rolls < 1 || c.min_rolls > 30 ? 'Minimum roll sayı 1–30 olmalıdır'
+      : !Number.isInteger(c.min_set_pieces) || c.min_set_pieces < 2 || c.min_set_pieces > 300 ? 'Setin minimum ədəd sayını yoxlayın'
       : !Number.isInteger(c.max_days) || c.max_days < c.lead_days || c.max_days > 365 ? 'Ən uzaq tarix düzgün deyil'
       : c.types.some((t) => t.on && (!(t.min >= range(t.id).min) || !(t.max <= range(t.id).max) || t.min > t.max)) ? 'Tort növlərinin ədəd həddini yoxlayın'
-      : c.decorations.some((d) => d.on && (!d.name.trim() || !(Number(d.price) >= 0))) ? 'Bəzəyin adını və qiymətini yazın'
+      : c.decorations.some((d) => !d.name.trim() || !(Number.isFinite(d.price) && d.price >= 0 && d.price <= 1000)) ? 'Hər bəzəyin adını və qiymətini yazın (pulsuzdursa, 0)'
       : c.inscription.on && !(c.inscription.max >= 1 && c.inscription.max <= 60) ? 'Yazının uzunluğu 1–60 simvol olmalıdır'
       : c.enabled && (!usable.length || !c.types.some((t) => t.on) || !c.plates.some((t) => t.on) || !c.bases.some((t) => t.on)) ? 'Açmaq üçün ən azı bir məhsul, bir tort növü, bir boşqab və bir altlıq seçin' : null;
     if (bad) return setMsg(bad);
     setBusy(true);
-    const { error } = await sb.from('settings').update({ value: { ...c, products: c.products.filter((id) => prods.data!.some((p) => p.id === id)), fee: undefined } }).eq('key', 'sushi_cake');
+    const { error } = await sb.from('settings').update({ value: { ...c, products: c.products.filter((id) => prods.data!.some((p) => p.id === id)) } }).eq('key', 'sushi_cake');
     setBusy(false);
     if (error) return setMsg(`Xəta: ${error.message}`);
     setDraft(null);
@@ -306,15 +309,21 @@ function Settings({ sb }: { sb: SB }) {
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
           <div><label className="label" htmlFor="ck-lead">Hazırlıq üçün ən azı (gün)</label><input id="ck-lead" type="number" min={2} max={30} className={num} value={Number.isNaN(c.lead_days) ? '' : c.lead_days} onChange={(e) => set({ lead_days: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
           <div><label className="label" htmlFor="ck-max">Ən çoxu neçə gün sonraya</label><input id="ck-max" type="number" min={1} max={365} className={num} value={Number.isNaN(c.max_days) ? '' : c.max_days} onChange={(e) => set({ max_days: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
-          <div className="text-sm"><p className="label">Sabit qaydalar</p><p className="text-ivory-200">Hazırlanma haqqı 20.00 ₼. Minimum {c.min_rolls} roll və ya {c.min_set_pieces}+ ədədlik set.</p></div>
+          <div><label className="label" htmlFor="ck-fee">Hazırlanma haqqı (₼)</label><input id="ck-fee" type="number" min={0} max={1000} step="0.5" className={num} value={Number.isNaN(c.fee) ? '' : c.fee} onChange={(e) => set({ fee: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
+          <div><label className="label" htmlFor="ck-rolls">Ən azı neçə roll</label><input id="ck-rolls" type="number" min={1} max={30} className={num} value={Number.isNaN(c.min_rolls) ? '' : c.min_rolls} onChange={(e) => set({ min_rolls: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
+          <div><label className="label" htmlFor="ck-set">Və ya ən azı neçə ədədlik set</label><input id="ck-set" type="number" min={2} max={300} className={num} value={Number.isNaN(c.min_set_pieces) ? '' : c.min_set_pieces} onChange={(e) => set({ min_set_pieces: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
         </div>
+        <p className="mt-4 text-xs text-ivory-400">Ödəniş tam məbləğlədir. Dəyişikliklər yeni sorğulara aiddir, göndərilmiş sifarişlərin qiyməti dəyişmir. Rollarla yanaşı tort növünün ədəd həddi də ödənməlidir.</p>
       </Panel>
       <PaymentInfo sb={sb} />
       <Panel title={`Tort üçün uyğun məhsullar (${usable.length})`}>
         <p className="mb-4 text-sm text-ivory-400">Yalnız burada seçdikləriniz tort üçün təklif olunur. Sous, içki və qəlyanaltı buraya düşmür.</p>
         {(['rolls', 'sets'] as const).map((k) => (
           <div key={k} className="mb-5">
-            <p className="label">{k === 'rolls' ? 'Rollar' : 'Setlər'}</p>
+            <div className="mb-2 flex flex-wrap items-center gap-2">
+              <p className="label !mb-0 mr-2">{k === 'rolls' ? 'Rollar' : 'Setlər'}</p>
+              {([['Hamısını seç', true], ['Hamısını çıxar', false]] as const).map(([l, on]) => <button key={l} type="button" aria-label={`${k === 'rolls' ? 'Rollar' : 'Setlər'}: ${l.toLowerCase()}`} className="min-h-[36px] rounded-full border border-ivory/20 px-3 text-xs" onClick={() => { const ids = prods.data!.filter((p) => p.category === k && !reason(p)).map((p) => p.id); set({ products: [...c.products.filter((x) => !ids.includes(x)), ...(on ? ids : [])] }); }}>{l}</button>)}
+            </div>
             <div className="grid gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
               {prods.data!.filter((p) => p.category === k).map((p) => {
                 const why = reason(p);
@@ -345,8 +354,14 @@ function Settings({ sb }: { sb: SB }) {
                 <input type="checkbox" className={box} aria-label={`${d.name}: təklif et`} checked={d.on} onChange={(e) => row('decorations', d.id, { on: e.target.checked })} />
                 <input className="input min-w-0 !py-2 text-sm" aria-label="Bəzəyin adı" value={d.name} maxLength={40} onChange={(e) => row('decorations', d.id, { name: e.target.value })} />
                 <input type="number" min={0} step="0.5" className={num} aria-label={`${d.name}: qiymət`} value={Number.isNaN(d.price) ? '' : d.price} onChange={(e) => row('decorations', d.id, { price: e.target.value === '' ? NaN : Number(e.target.value) })} />₼
+                <button type="button" aria-label={`${d.name || 'Bəzək'}: sil`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-red-300/40 text-red-300" onClick={() => set({ decorations: c.decorations.filter((x) => x.id !== d.id) })}>✕</button>
               </div>
             ))}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-ghost !px-4 !py-2 text-xs" disabled={c.decorations.length >= 20} onClick={() => set({ decorations: [...c.decorations, { id: `x${Date.now().toString(36)}`, name: '', price: NaN, on: true }] })}>+ Yeni bəzək</button>
+              {Object.entries(DRAWN).filter(([id]) => !c.decorations.some((d) => d.id === id)).map(([id, name]) => <button key={id} type="button" className="btn-ghost !px-4 !py-2 text-xs" onClick={() => set({ decorations: [...c.decorations, { id, name, price: NaN, on: true }] })}>+ {name}</button>)}
+            </div>
+            <p className="text-xs text-ivory-400">3D görünüşdə yalnız topper, şamlar, yazı lövhəsi və bayram bəzəkləri çəkilir. Yeni əlavə etdikləriniz siyahıda və qiymətdə görünür. ✕ yalnız “Yadda saxla”dan sonra tətbiq olunur.</p>
             <div className="flex flex-wrap items-center gap-3 border-t border-ivory/10 pt-3 text-sm">
               <label className="flex items-center gap-2.5"><input type="checkbox" className={box} checked={c.inscription.on} onChange={(e) => set({ inscription: { ...c.inscription, on: e.target.checked } })} />Müştəri yazı istəyə bilsin, ən çoxu</label>
               <input type="number" aria-label="Yazının uzunluğu" className={num} value={Number.isNaN(c.inscription.max) ? '' : c.inscription.max} onChange={(e) => set({ inscription: { ...c.inscription, max: e.target.value === '' ? NaN : Number(e.target.value) } })} /> simvol
