@@ -86,7 +86,7 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
       <div className="space-y-2">
         {q.data?.map((o) => (
           <div key={o.id} className="rounded-2xl border border-ivory/5 bg-ink-900/60">
-            <button onClick={() => setOpen(open === o.id ? null : o.id)} className="grid w-full grid-cols-2 items-center gap-2 p-4 text-left text-sm md:grid-cols-[90px_1fr_1fr_140px_110px_130px]">
+            <button onClick={() => setOpen(open === o.id ? null : o.id)} className="grid w-full grid-cols-2 items-center gap-2 p-4 text-left text-sm lg:grid-cols-[90px_1fr_1fr_140px_110px_130px]">
               <span className="font-display text-lg text-sushi">№{o.order_number}</span>
               <span className="truncate">{o.customer_name}<span className="block text-xs text-ivory-400">{o.phone}</span></span>
               <span className="hidden truncate text-ivory-400 md:block">{o.zone_name} · {branchName(o.branch_id)}</span>

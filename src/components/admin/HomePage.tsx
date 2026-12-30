@@ -119,7 +119,7 @@ function Discounts({ products, hasUntil, onSave }: { products: Product[]; hasUnt
           ))}
         </ul>
       )}
-      <div className="grid gap-4 md:grid-cols-[2fr_1fr_1.3fr_auto] md:items-end">
+      <div className="grid gap-4 md:grid-cols-2 md:items-end lg:grid-cols-[2fr_1fr_1.3fr_auto]">
         <div><label className="label" htmlFor="d-p">Məhsul</label><select id="d-p" className="input" value={id} onChange={(e) => { setId(e.target.value); setMsg(null); }}><option value="">Seçin</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name} · {money(x.price)}</option>)}</select></div>
         <div><label className="label" htmlFor="d-n">Endirimli qiymət (₼)</label><input id="d-n" inputMode="decimal" className="input" value={price} onChange={(e) => { setPrice(e.target.value); setMsg(null); }} /></div>
         <div><label className="label" htmlFor="d-u">Bitmə vaxtı (Bakı)</label><input id="d-u" type="datetime-local" className="input" value={until} disabled={!hasUntil} onChange={(e) => setUntil(e.target.value)} /></div>
@@ -196,7 +196,7 @@ export function HomePage({ sb }: { sb: SB }) {
       </Panel>
       <Panel title="Instagram və promo kod">
         <div className="grid gap-4 md:grid-cols-2">
-          <div><label className="label" htmlFor="h-i">Instagram</label><input id="h-i" className="input" disabled={!installed} value={d.instagram} placeholder="@hesab_adı" onChange={(e) => change({ instagram: e.target.value })} /><p className={NOTE}>{insta ? insta.url : 'Boş qalsa, saytda Instagram görünmür.'}</p></div>
+          <div><label className="label" htmlFor="h-i">Instagram</label><input id="h-i" className="input" disabled={!installed} value={d.instagram} placeholder="@hesab_adı" onChange={(e) => change({ instagram: e.target.value })} /><p className={`${NOTE} break-all`}>{insta ? insta.url : 'Boş qalsa, saytda Instagram görünmür.'}</p></div>
           <div><label className="label" htmlFor="h-p">Ana səhifədəki promo kod</label><input id="h-p" className="input uppercase" disabled={!installed} value={d.promo} onChange={(e) => change({ promo: e.target.value })} /><p className={NOTE}>“Promo kodlar” bölməsində aktiv olmalıdır. Kod söndürüləndə və ya boş qalanda bölmə özü gizlənir.</p></div>
         </div>
       </Panel>
