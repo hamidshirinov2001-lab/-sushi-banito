@@ -8,7 +8,7 @@ import { useUI } from '@/store/ui';
 import { cx, money } from '@/lib/format';
 import { unitPrice } from '@/lib/pricing';
 import {
-  azDate, bakuDay, BASES, cakeProblem, countCake, eligible, fitProblem, minimumText, OCCASIONS, occasionName, PATTERNS, PLATE_NAME, priceCake, SHAPE_NAME,
+  azDate, bakuDay, BASES, cakeProblem, countCake, DRAWN, eligible, fitProblem, minimumText, OCCASIONS, occasionName, PATTERNS, PLATE_NAME, priceCake, SHAPE_NAME,
   THEMES, TYPE_INFO, typeName, typeRange, type CakeConfig, type CakeDesign, type CakePattern, type CakeTheme,
 } from '@/lib/cake';
 import type { Product } from '@/lib/types';
@@ -78,6 +78,7 @@ function Wizard({ config }: { config: CakeConfig }) {
   }, [byId, config, catalogLoaded, setDraft]);
 
   const count = countCake(draft.items, byId, config);
+  const hasSets = options.some((p) => p.category === 'sets');
   const price = priceCake(draft, byId, config);
   const fit = count.pieces > 0 && count.enough ? fitProblem(draft, count.pieces, config) : null;
   const range = typeRange(draft.type, draft.shape, config);
@@ -102,7 +103,7 @@ function Wizard({ config }: { config: CakeConfig }) {
   const setQty = (id: string, q: number) =>
     setDraft({ items: q <= 0 ? draft.items.filter((i) => i.productId !== id) : draft.items.some((i) => i.productId === id) ? draft.items.map((i) => (i.productId === id ? { ...i, qty: Math.min(30, q) } : i)) : [...draft.items, { productId: id, qty: 1 }] });
 
-  const status = !count.pieces ? 'Rolları seçin, tort burada yığılacaq' : !count.enough ? `Daha ${count.missingRolls} roll və ya ${config.min_set_pieces}+ ədədlik set` : fit ? (tooMany ? 'Bu növə sığmır' : `Daha ${range.min - count.pieces} ədəd lazımdır`) : 'Minimum tamamdır';
+  const status = !count.pieces ? 'Rolları seçin, tort burada yığılacaq' : !count.enough ? `Daha ${count.missingRolls} roll${hasSets ? ` və ya ${config.min_set_pieces}+ ədədlik set` : ''}` : fit ? (tooMany ? 'Bu növə sığmır' : `Daha ${range.min - count.pieces} ədəd lazımdır`) : 'Minimum tamamdır';
   const cta = step === 5 ? (editing ? 'Tortu yenilə' : 'Səbətə at') : 'Davam et';
 
   return (
@@ -252,12 +253,12 @@ function RollStep({ d, options, setQty, config, count }: { d: CakeDesign; option
     <>
       <Title>Rolları seçin</Title>
       <div className="rounded-2xl border border-ivory/10 p-3">
-        <p className="text-sm font-medium">{minimumText(config)}</p>
+        <p className="text-sm font-medium">{minimumText(config, sets.length > 0)}</p>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ivory/10" role="progressbar" aria-valuemin={0} aria-valuemax={config.min_rolls} aria-valuenow={Math.min(count.rolls, config.min_rolls)} aria-label="Minimum sifariş">
           <div className={cx('h-full rounded-full', count.enough ? 'bg-leaf' : 'bg-sushi')} style={{ width: `${pct}%` }} />
         </div>
         <p className="mt-2 text-[13px] text-ivory-200" role="status">
-          {count.enough ? `Tamamdır: ${count.pieces} ədəd seçilib.` : `${count.rolls ? `${count.rolls} roll (${count.pieces} ədəd) seçilib. ` : ''}Daha ${count.missingRolls} roll əlavə edin və ya ${config.min_set_pieces}+ ədədlik bir set seçin.`}
+          {count.enough ? `Tamamdır: ${count.pieces} ədəd seçilib.` : `${count.rolls ? `${count.rolls} roll (${count.pieces} ədəd) seçilib. ` : ''}Daha ${count.missingRolls} roll əlavə edin${sets.length ? ` və ya ${config.min_set_pieces}+ ədədlik bir set seçin` : ''}.`}
         </p>
       </div>
       {sets.length > 0 && rolls.length > 0 && (
@@ -336,6 +337,7 @@ function DesignStep({ d, set, config }: StepProps) {
               );
             })}
           </div>
+          {decorations.some((x) => !DRAWN[x.id] && d.decorations.includes(x.id)) && <p className="mt-2 text-xs text-ivory-400">{decorations.filter((x) => !DRAWN[x.id] && d.decorations.includes(x.id)).map((x) => x.name).join(', ')}: sifarişə yazılır, amma şəkildə görünmür.</p>}
         </div>
       )}
     </div>

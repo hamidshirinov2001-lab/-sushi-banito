@@ -2,6 +2,7 @@
 -- Do not run it while cake orders are open: without the trigger nothing keeps an unpaid cake order out of preparation.
 begin;
 drop trigger if exists cake_order_guard on public.orders;
+create or replace function public.cake_fee() returns numeric language sql immutable set search_path = public as $$ select 20::numeric $$;
 create or replace function public.cake_config() returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce((select value from settings where key = 'sushi_cake'), '{"enabled": false}'::jsonb) || jsonb_build_object('fee', cake_fee());
 $$;

@@ -1,5 +1,5 @@
 -- Phase 5: sushi cake flow: request -> operator confirms -> payment details -> payment confirmed -> preparation.
--- ADDITIVE: new columns on cake_orders, one new row in "settings", two new staff functions, one trigger on orders that acts on
+-- ADDITIVE: new columns on cake_orders (its fee check becomes "0 or more"), one new row in "settings", two new staff functions, one trigger on orders that acts on
 -- cake orders only. Orders without a cake behave exactly as before. The feature stays switched OFF. Undo: rollback.sql
 begin;
 
@@ -16,6 +16,13 @@ alter table public.cake_orders
   add column if not exists price_adjustment numeric not null default 0,
   add column if not exists price_note text;
 -- (staff cannot write these columns directly: their update right covers needs_change and staff_note only)
+
+-- the preparation fee is set by the owner in the admin panel (it was a fixed 20); 20 until something else is saved
+alter table public.cake_orders drop constraint if exists cake_orders_service_fee_check;
+alter table public.cake_orders add constraint cake_orders_service_fee_check check (service_fee >= 0);
+create or replace function public.cake_fee() returns numeric language sql stable security definer set search_path = public as $$
+  select round(least(1000, greatest(0, coalesce((select (value->>'fee')::numeric from settings where key = 'sushi_cake'), 20))), 2);
+$$;
 
 -- account details for customers: readable by staff only, never part of cake_config()
 insert into public.settings (key, value) values ('cake_payment', '{"info": ""}'::jsonb) on conflict (key) do nothing;
