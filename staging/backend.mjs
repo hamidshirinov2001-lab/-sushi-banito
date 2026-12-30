@@ -87,7 +87,7 @@ function placeOrder(p, db) {
 }
 
 /* ---------------------------------------------------------------- phase 5: the same order of steps as supabase/phase5/migration.sql */
-const config = (db) => { const c = db.settings?.sushi_cake ?? defaultConfig; return { ...c, fee: 20, lead_days: Math.max(2, Number(c.lead_days) || 2) }; };
+const config = (db) => { const c = db.settings?.sushi_cake ?? defaultConfig; return { ...c, fee: Math.min(1000, Math.max(0, Number(c.fee ?? 20))), lead_days: Math.max(2, Number(c.lead_days) || 2) }; };
 const SAFE = 'SINAQDIR, PUL GÖNDƏRMƏYİN.';
 const payInfo = (db) => db.settings?.cake_payment ?? { info: `${SAFE}\nHəqiqi ödəniş məlumatı burada görünəcək.` };
 const safe = (t) => (t.includes(SAFE) ? t : `${SAFE}\n${t}`);
