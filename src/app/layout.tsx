@@ -67,8 +67,9 @@ const jsonLd = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // data-scroll-behavior: page changes jump at once, so an unfinished smooth scroll cannot spoil the position restored by Back
   return (
-    <html lang="az" suppressHydrationWarning>
+    <html lang="az" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         {/* sets the theme before anything is painted, so the page never flashes in the wrong one */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />

@@ -99,12 +99,21 @@ const rows: Row[] = [
   { id: "mx67f1bljff0o", name: "Vasabi", category: "drinks", pieces: 0, price: 0.5, visual: "wasabi", inBuilder: false, active: true },
 ];
 
+const PHOTOS = 'https://kpttcgalgkrdpsstgoml.supabase.co/storage/v1/object/public/product-images/products/';
+/** The photos these products have in the database, so the static page shows them from the first moment (lib/photoCopies.ts has the small copies). */
+const PHOTO: Record<string, string> = {
+  'seed-extra-large-set': PHOTOS + 'seed-extra-large-set-1797530790452.png',
+  'seed-super-large-set': PHOTOS + 'seed-super-large-set-1797530768043.png',
+  mx4wp75wjkgj4: PHOTOS + 'mx4wp75wjkgj4-1797554476087.jpg',
+  mx4wpgxw46ca4: PHOTOS + 'mx4wpgxw46ca4-1797554498010.jpg',
+};
+
 export const defaultProducts: Product[] = rows.map((r, i) => ({
   ...r,
   promoPrice: null,
   description: '',
   ingredients: [],
-  imageUrl: null,
+  imageUrl: PHOTO[r.id] ?? null,
   badges: [],
   isBestseller: false,
   sort: i,

@@ -37,21 +37,25 @@ export function PriceLine({ product, big, className }: { product: Product; big?:
 /** One observer for every `.rv` element: a short rise (movement only, never hidden) when it first enters the screen. */
 export function RevealRoot() {
   useEffect(() => {
-    const els = [...document.querySelectorAll<HTMLElement>('.rv:not(.rv-in)')];
-    if (!els.length) return;
-    if (!('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      els.forEach((e) => e.classList.add('rv-in'));
-      return;
-    }
+    const root = document.getElementById('home');
+    if (!root || !('IntersectionObserver' in window) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const io = new IntersectionObserver((entries) => entries.forEach((e) => {
       if (!e.isIntersecting) return;
       e.target.classList.add('rv-in');
       io.unobserve(e.target);
     }), { rootMargin: '0px 0px -6% 0px' });
     // anything already on screen, or above it after a back navigation, is in place straight away
-    els.forEach((e) => (e.getBoundingClientRect().top < window.innerHeight ? e.classList.add('rv-in') : io.observe(e)));
+    const take = () => root.querySelectorAll<HTMLElement>('.rv:not(.rv-in)').forEach((e) => (e.getBoundingClientRect().top < window.innerHeight ? e.classList.add('rv-in') : io.observe(e)));
+    take();
     document.documentElement.classList.add('rv-armed');
-    return () => io.disconnect();
-  });
+    // cards that arrive later (fresh menu, banners, the cake offer)
+    const mo = new MutationObserver(take);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => {
+      io.disconnect();
+      mo.disconnect();
+      document.documentElement.classList.remove('rv-armed');
+    };
+  }, []);
   return null;
 }

@@ -6,11 +6,11 @@ import { money } from '@/lib/format';
 import { unitPrice } from '@/lib/pricing';
 
 /** The photo shown is the restaurant's own photo of this product; the caption takes name, pieces and price from the menu. */
-const PRODUCT = 'seed-extra-large-set';
+export const HERO_PRODUCT = 'seed-extra-large-set';
 const src = (f: string) => [400, 800, 1200].map((w) => `/photos/extra-large-set/w${w}.${f} ${w}w`).join(', ');
 
 export function Hero() {
-  const p = useCatalog((s) => s.byId[PRODUCT]);
+  const p = useCatalog((s) => s.byId[HERO_PRODUCT]);
   const zones = useCatalog((s) => s.zones);
   const free = zones.filter((z) => z.fee === 0).length;
   const open = useUI((s) => s.openQuickView);
@@ -18,8 +18,8 @@ export function Hero() {
     <section className="hero relative isolate flex flex-col overflow-hidden md:justify-center">
       <div className="hero-photo relative md:absolute md:inset-y-0 md:right-0 md:-z-10 md:w-[72%]">
         <picture>
-          <source type="image/avif" srcSet={src('avif')} sizes="(min-width: 768px) 72vw, 130vw" />
-          <source type="image/webp" srcSet={src('webp')} sizes="(min-width: 768px) 72vw, 130vw" />
+          <source type="image/avif" srcSet={src('avif')} sizes="(min-width: 768px) 72vw, 100vw" />
+          <source type="image/webp" srcSet={src('webp')} sizes="(min-width: 768px) 72vw, 100vw" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/photos/extra-large-set/w800.webp" width={1200} height={800} fetchPriority="high" decoding="async" alt="Extra Large Set: qara boşqabda müxtəlif rollar, vasabi, imbir və soya sousu" className="h-full w-full object-cover object-[46%_50%]" />
         </picture>

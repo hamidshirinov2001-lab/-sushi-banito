@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { useCatalog } from '@/store/catalog';
 import { useCart } from '@/store/cart';
@@ -15,6 +16,7 @@ import { hasPhoto, ProductImage } from '@/components/ui/ProductImage';
 import { discountOf, ProductCard } from '@/components/ui/ProductCard';
 import { CakePlan } from '@/components/cake/CakePlan';
 import { demoCake } from '@/components/cake/CakeTeaser';
+import { HERO_PRODUCT } from './Hero';
 import { BuyButton } from './BuyButton';
 import { Head, PriceLine } from './parts';
 import { useHydrated } from './useHydrated';
@@ -95,17 +97,17 @@ function SetRow({ p }: { p: Product }) {
  */
 export function Sets() {
   const products = useCatalog((s) => s.products);
-  const { marked, big, rows } = useMemo(() => {
+  const { marked, big, rows, total } = useMemo(() => {
     const sets = products.filter((p) => p.category === 'sets');
     const best = sets.filter((p) => p.isBestseller);
-    const list = (best.length ? best : [...sets].sort((a, b) => Number(hasPhoto(b)) - Number(hasPhoto(a)) || Number(b.pieces > 0) - Number(a.pieces > 0) || a.sort - b.sort)).slice(0, 8);
+    const list = (best.length ? best : [...sets].sort((a, b) => Number(hasPhoto(b)) - Number(hasPhoto(a)) || Number(a.id === HERO_PRODUCT) - Number(b.id === HERO_PRODUCT) || Number(b.pieces > 0) - Number(a.pieces > 0) || a.sort - b.sort)).slice(0, 8);
     const withPhoto = list.filter(hasPhoto).slice(0, 4);
-    return { marked: best.length > 0, big: withPhoto, rows: list.filter((p) => !withPhoto.includes(p)) };
+    return { total: sets.length, marked: best.length > 0, big: withPhoto, rows: list.filter((p) => !withPhoto.includes(p)) };
   }, [products]);
   if (!big.length && !rows.length) return null;
   return (
     <section id="sets" className="container-x scroll-mt-20 pt-16 md:pt-28">
-      <Head title={marked ? 'Ən çox seçilən setlər' : 'Süfrə üçün setlər'} text={marked ? undefined : 'İki nəfərdən böyük məclisə qədər. Seç, birbaşa səbətə at.'} href="/menu/?cat=sets" link="Bütün setlər" />
+      <Head title={marked ? 'Ən çox seçilən setlər' : 'Süfrə üçün setlər'} text={marked ? undefined : `Menyuda ${total} set var. Seç, birbaşa səbətə at.`} href="/menu/?cat=sets" link="Bütün setlər" />
       {big.length > 0 && <div className={cx('grid gap-x-6 gap-y-9', big.length > 1 && 'md:grid-cols-2')}>{big.map((p) => <BigSet key={p.id} p={p} />)}</div>}
       {rows.length > 0 && <ul className={cx('grid border-b border-ivory/10 md:grid-cols-2 md:gap-x-10', big.length > 0 && 'mt-9 md:mt-12')}>{rows.map((p) => <SetRow key={p.id} p={p} />)}</ul>}
     </section>
@@ -113,7 +115,12 @@ export function Sets() {
 }
 
 /* ------------------------------------------------------------------ real discounts and the real promo code, nothing else */
-const until = (iso: string) => new Date(iso).toLocaleString('az-AZ', { timeZone: 'Asia/Baku', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+/** "5 yanvar, 23:59-dək" in Baku time (many browsers have no Azerbaijani month names) */
+const until = (iso: string) => {
+  const d = new Date(Date.parse(iso) + 4 * 3600_000);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, saat ${d.toISOString().slice(11, 16)} qədər`;
+};
 
 function PromoCodeLine({ alone }: { alone: boolean }) {
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -156,7 +163,7 @@ function OfferCard({ p }: { p: Product }) {
       </button>
       <div className="flex flex-1 flex-col p-5">
         <h3 className="font-display text-lg font-bold leading-snug">{p.name}</h3>
-        <p className="mt-1 text-sm text-ivory-400">{p.pieces > 0 && `${p.pieces} ədəd`}{p.pieces > 0 && p.promoUntil && ' · '}{p.promoUntil && `${until(p.promoUntil)} tarixinə qədər`}</p>
+        <p className="mt-1 text-sm text-ivory-400">{p.pieces > 0 && `${p.pieces} ədəd`}{p.pieces > 0 && p.promoUntil && ' · '}{p.promoUntil && until(p.promoUntil)}</p>
         <div className="mt-auto flex items-end justify-between gap-3 pt-4"><PriceLine product={p} big /><BuyButton product={p} compact /></div>
       </div>
     </li>
@@ -187,27 +194,39 @@ export function Offers() {
 }
 
 /* ------------------------------------------------------------------ categories */
-const CATS: { tab: string; name: string; pick?: string[] }[] = [
-  { tab: 'sets', name: 'Sushi setlər', pick: ['seed-super-large-set', 'seed-extra-large-set'] },
+const CATS: { tab: string; name: string; pick?: string[]; visual?: string }[] = [
+  { tab: 'sets', name: 'Sushi setlər', pick: ['seed-extra-large-set', 'seed-super-large-set'] },
   { tab: 'rolls', name: 'Filadelfiya və digər rollar', pick: ['mx4wp75wjkgj4'] },
   { tab: HOT_ROLLS, name: 'İsti rollar' },
   { tab: BURGERS, name: 'Sushi burger' },
   { tab: 'snacks', name: 'Qəlyanaltılar' },
-  { tab: 'drinks', name: 'Sous və içkilər' },
+  { tab: 'drinks', name: 'Sous və içkilər', visual: 'wasabi' },
 ];
+
+function MenuSearch() {
+  const router = useRouter();
+  const [q, setQ] = useState('');
+  return (
+    <form role="search" className="mb-5 flex items-center gap-2 rounded-full border border-ivory/15 bg-ink-800 p-1.5 pl-5 focus-within:border-ivory/60 md:mb-7 md:max-w-lg" onSubmit={(e) => { e.preventDefault(); router.push(q.trim() ? `/menu/?q=${encodeURIComponent(q.trim())}` : '/menu/'); }}>
+      <input value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" placeholder="Məhsul axtar" aria-label="Menyuda axtar" className="min-w-0 flex-1 bg-transparent text-base text-ivory placeholder:text-ivory-400 focus:outline-none" />
+      <button className="min-h-[44px] rounded-full border border-ivory/35 px-5 text-sm font-semibold transition hover:border-ivory">Axtar</button>
+    </form>
+  );
+}
 
 /** The picture is always a product of that category: its own photo where there is one, otherwise the menu's illustration. */
 export function Categories() {
   const products = useCatalog((s) => s.products);
   const tiles = CATS.flatMap((c) => {
     const items = products.filter((p) => inTab(p, c.tab));
-    const sample = c.pick?.map((id) => items.find((p) => p.id === id)).find((p) => p && hasPhoto(p)) ?? items.find(hasPhoto) ?? items[0];
+    const sample = c.pick?.map((id) => items.find((p) => p.id === id)).find((p) => p && hasPhoto(p)) ?? items.find(hasPhoto) ?? items.find((p) => p.visual === c.visual) ?? items[0];
     return sample ? [{ ...c, items, sample }] : [];
   });
   if (!tiles.length) return null;
   return (
     <section className="container-x pt-16 md:pt-28">
       <Head title="Nə istəyirsən?" href="/menu/" link="Bütün menyu" />
+      <MenuSearch />
       <ul className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-5">
         {tiles.map(({ tab, name, items, sample }, i) => {
           const photo = hasPhoto(sample);
@@ -215,7 +234,7 @@ export function Categories() {
             <li key={tab} className={cx('rv', i < 2 && 'col-span-2')}>
               <Link href={`/menu/?cat=${tab}`} className="group relative flex h-full flex-col overflow-hidden rounded-[1.5rem] bg-ink-800">
                 <span className={cx('tile-bg relative block w-full overflow-hidden', i < 2 ? 'aspect-[16/10] md:aspect-[16/9]' : 'aspect-square')}>
-                  <ProductImage product={sample} sizes={i < 2 ? '(min-width: 768px) 50vw, 100vw' : '(min-width: 768px) 25vw, 50vw'} className={cx('transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.04]', !photo && 'p-3 md:p-6')} />
+                  <ProductImage product={sample} sizes={i < 2 ? '(min-width: 768px) 50vw, 100vw' : '(min-width: 768px) 18vw, 40vw'} className={cx('transition-transform duration-500 ease-out [@media(hover:hover)]:group-hover:scale-[1.04]', !photo && 'p-3 md:p-6')} />
                 </span>
                 <span className="flex flex-1 items-start justify-between gap-2 p-4 md:p-5">
                   <span className={cx('font-display font-bold leading-snug', i < 2 ? 'text-lg md:text-2xl' : 'text-[15px] md:text-lg')}>{name}</span>
@@ -324,8 +343,8 @@ export function Delivery() {
   const insta = useHome((s) => instagramHandle(s.config?.instagram));
   const sel = ready ? zones.find((z) => z.id === zoneId) : undefined;
   const groups = useMemo(() => {
-    const m = new Map<number, string[]>();
-    zones.forEach((z) => m.set(z.fee, [...(m.get(z.fee) ?? []), z.name]));
+    const m = new Map<number, typeof zones>();
+    zones.forEach((z) => m.set(z.fee, [...(m.get(z.fee) ?? []), z]));
     return [...m.entries()].sort((a, b) => a[0] - b[0]);
   }, [zones]);
   const contact = 'flex min-h-[56px] items-center justify-between gap-4 border-t border-ivory/10 text-[15px] transition hover:border-ivory/40';
@@ -343,7 +362,7 @@ export function Delivery() {
           <details className="group mt-5 border-y border-ivory/10">
             <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between text-[15px] font-semibold [&::-webkit-details-marker]:hidden">Bütün ərazilər və haqlar <span aria-hidden className="text-xl transition group-open:rotate-45">+</span></summary>
             <dl className="space-y-3 pb-5">
-              {groups.map(([fee, names]) => <div key={fee} className="flex gap-4 text-sm leading-relaxed"><dt className="w-16 shrink-0 font-semibold">{fee === 0 ? 'Pulsuz' : `${fee} ₼`}</dt><dd className="text-ivory-400">{names.join(', ')}</dd></div>)}
+              {groups.map(([fee, names]) => <div key={fee} className="flex gap-4 text-sm leading-relaxed"><dt className="w-16 shrink-0 pt-2 font-semibold">{fee === 0 ? 'Pulsuz' : `${fee} ₼`}</dt><dd className="flex flex-wrap gap-x-3.5 text-ivory-400">{names.map((z) => <button key={z.id} type="button" aria-pressed={sel?.id === z.id} onClick={() => setZone(z.id)} className={cx('min-h-[40px] text-left hover:text-ivory', sel?.id === z.id && 'font-semibold text-ivory underline')}>{z.name}</button>)}</dd></div>)}
             </dl>
           </details>
           <ol className="mt-8 grid gap-x-8 gap-y-5 sm:grid-cols-2">
