@@ -2,6 +2,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { isSupabaseConfigured, rpc } from '@/lib/backend';
+import { siteConfig } from '@/data/site';
 import type { ImageMeta } from '@/lib/productImages';
 
 export interface Banner {
@@ -26,7 +27,7 @@ export const instagramUrl = (s: string) => {
 };
 
 interface HomeState {
-  /** null = never read, or the database does not know this function yet: the page shows no banner and no Instagram */
+  /** null = never read, or the database does not know this function yet: the page shows no banner */
   config: HomeConfig | null;
   load: () => Promise<void>;
 }
@@ -48,3 +49,12 @@ export const useHome = create<HomeState>()(
     { name: 'banito-home-v1' },
   ),
 );
+
+const handles = new Map<string, ReturnType<typeof instagramUrl>>();
+/** the Instagram link to show, as a stable object; null = none */
+export const useInstagram = () => {
+  const own = useHome((s) => s.config?.instagram);
+  const text = own ?? siteConfig.instagram;
+  if (!handles.has(text)) handles.set(text, text.trim() ? instagramUrl(text) : null);
+  return handles.get(text)!;
+};

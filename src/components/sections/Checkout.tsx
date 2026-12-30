@@ -348,7 +348,7 @@ export function Checkout() {
             <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ivory-200">
               <li>Sorğunuzu göndərirsiniz. İndi heç nə ödəmirsiniz.</li>
               <li>Operator sizinlə əlaqə saxlayıb detalları, tarixi, filialı və yekun qiyməti təsdiqləyir.</li>
-              <li>Ödəniş məlumatı sifarişin izləmə səhifəsində görünür.</li>
+              <li>Təsdiqdən sonra ödəniş məlumatını sifarişin izləmə səhifəsində görürsünüz. Ondan əvvəl heç nə ödəməyin.</li>
               <li>Ödəniş təsdiqlənəndən sonra tort hazırlanır.</li>
             </ol>
             {lines.length > 1 && <p className="mt-4 rounded-xl bg-sushi/10 p-3 text-sm">Səbətdəki digər məhsullar da tortla birlikdə, eyni gündə çatdırılacaq. Onları bu gün istəyirsinizsə, ayrıca sifariş verin.</p>}

@@ -12,7 +12,7 @@ import { BackToMenu } from '@/components/ui/BackToMenu';
 import { fmtClock, fmtDate, fmtTime } from '@/lib/dates';
 import { useUI } from '@/store/ui';
 import { siteConfig } from '@/data/site';
-import { azDate, CAKE_STATUS, PAYMENT_STATUS, type CakePayment } from '@/lib/cake';
+import { azDate, CAKE_STATUS, payInfoReady, PAYMENT_STATUS, type CakePayment } from '@/lib/cake';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface Tracked {
@@ -80,20 +80,23 @@ function CakeProgress({ o }: { o: Tracked }) {
   const [copied, setCopied] = useState(false);
   const c = o.cake!;
   const pay = c.payment_status;
+  // confirmed, but the operator has not written complete payment details yet: nobody is asked to pay
+  const noInfo = pay === 'awaiting' && o.status === 'confirmed' && !payInfoReady(c.payment_info);
+  const payLabel = noInfo ? 'Ödəniş məlumatı hazırlanır' : (PAYMENT_STATUS[pay]?.label ?? pay);
   // index of the step that is going on now
   const now = o.status === 'new' ? 1 : o.status === 'confirmed' ? 2 : CAKE_STEPS.findIndex((s) => s.key === o.status);
   const day = c.date ? `${azDate(c.date)}${c.time ? `, saat ${c.time}` : ''}` : '';
   const at = (k: string) => (k === 'paid' ? c.paid_at : k === 'confirmed' ? c.confirmed_at : k === 'preparing' ? null : o.status_times?.[k]);
   const sub: Record<string, string> = {
     new: '', confirmed: o.status === 'new' ? 'Operator sizinlə əlaqə saxlayacaq' : `${day}${o.branch ? `, ${o.branch.replace('Sushi Banito – ', '')}` : ''}`,
-    paid: PAYMENT_STATUS[pay]?.label ?? '', preparing: now >= 3 ? `Tort ${day} üçün hazırlanır` : 'Ödəniş təsdiqlənəndən sonra başlayır', ready: '', on_the_way: '', completed: '',
+    paid: payLabel, preparing: now >= 3 ? `Tort ${day} üçün hazırlanır` : 'Ödəniş təsdiqlənəndən sonra başlayır', ready: '', on_the_way: '', completed: '',
   };
   const text = `Salam! №${o.order_number} sushi tort sifarişinin ödəniş qəbzini göndərirəm. Məbləğ: ${Number(o.total).toFixed(2)} AZN.`;
   return (
     <div>
       <dl className="mb-6 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-ivory/10 p-4"><dt className="text-xs text-ivory-400">Sifariş</dt><dd className="mt-0.5 font-semibold">{CAKE_STATUS[o.status] ?? o.status}</dd></div>
-        <div className="rounded-2xl border border-ivory/10 p-4"><dt className="text-xs text-ivory-400">Ödəniş</dt><dd className="mt-0.5 font-semibold">{PAYMENT_STATUS[pay]?.label ?? pay}</dd></div>
+        <div className="rounded-2xl border border-ivory/10 p-4"><dt className="text-xs text-ivory-400">Ödəniş</dt><dd className="mt-0.5 font-semibold">{payLabel}</dd></div>
       </dl>
       {o.status === 'new' && (
         <div className="mb-6">
@@ -104,13 +107,23 @@ function CakeProgress({ o }: { o: Tracked }) {
       )}
       {o.status === 'confirmed' && pay === 'awaiting' && (
         <div className="mb-6 rounded-2xl border border-sushi bg-sushi/10 p-5">
-          <h2 className="font-display text-2xl font-bold">Ödəniş: {money(Number(o.total))}</h2>
+          <h2 className="font-display text-2xl font-bold">{noInfo ? 'Yekun məbləğ' : 'Ödəniş'}: {money(Number(o.total))}</h2>
           <p className="mt-1 text-sm text-ivory-200">Operator sifarişi təsdiqlədi: {day}. Ödəniş təsdiqlənəndən sonra tort hazırlanmağa başlayır.</p>
-          {c.payment_info && <p className="mt-4 select-all whitespace-pre-line break-words rounded-xl bg-ink-900/60 p-4 font-medium" data-testid="pay-info">{c.payment_info}</p>}
-          <div className="mt-4 flex flex-wrap gap-2">
-            {c.payment_info && <button type="button" className="btn-ghost min-h-[44px]" onClick={() => navigator.clipboard?.writeText(c.payment_info!).then(() => setCopied(true), () => {})}>{copied ? '✓ Kopyalandı' : 'Məlumatı kopyala'}</button>}
-            <a className="btn min-h-[44px] !whitespace-normal bg-[#25D366] font-bold text-[#141516] hover:bg-[#2ee077]" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${siteConfig.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`}>Ödəniş qəbzini göndər</a>
-          </div>
+          {!noInfo ? (
+            <>
+              <p className="mt-4 select-all whitespace-pre-line break-words rounded-xl bg-ink-900/60 p-4 font-medium" data-testid="pay-info">{c.payment_info}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" className="btn-ghost min-h-[44px]" onClick={() => navigator.clipboard?.writeText(c.payment_info!).then(() => setCopied(true), () => {})}>{copied ? '✓ Kopyalandı' : 'Məlumatı kopyala'}</button>
+                <a className="btn min-h-[44px] !whitespace-normal bg-[#25D366] font-bold text-[#141516] hover:bg-[#2ee077]" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${siteConfig.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`}>Ödəniş qəbzini göndər</a>
+              </div>
+            </>
+          ) : (
+            // never half an instruction: without complete details nobody is asked to pay
+            <div className="mt-4" data-testid="pay-missing">
+              <p className="font-medium">Ödəniş məlumatı hələ yazılmayıb. Operator onu sizə göndərəcək, ondan əvvəl heç nə ödəməyin.</p>
+              <a className="btn-ghost mt-3 min-h-[44px] !whitespace-normal" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${siteConfig.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Salam! №${o.order_number} sushi tort sifarişim üçün ödəniş məlumatını göndərin, zəhmət olmasa.`)}`}>Operatordan soruş</a>
+            </div>
+          )}
         </div>
       )}
       {c.price_note && o.status !== 'new' && <p className="mb-6 text-sm text-ivory-200"><span className="text-ivory-400">Qiymət düzəlişinin səbəbi:</span> {c.price_note}</p>}

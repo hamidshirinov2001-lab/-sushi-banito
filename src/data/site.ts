@@ -22,7 +22,8 @@ export const siteConfig = {
   name: 'Sushi Banito',
   phone: '+994519759038',
   phoneDisplay: '+994 51 975 90 38',
-  instagram: 'https://instagram.com/', // TODO: add the real Instagram profile
+  /** shown until the owner's own setting (admin → Ana səhifə) is read; an emptied setting hides the link */
+  instagram: '@sushibanito.az',
   /** Minimum order amount in AZN (0 = no minimum) */
   minOrder: 0,
 };

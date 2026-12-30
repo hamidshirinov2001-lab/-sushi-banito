@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useMemo, useState } from 'react';
 import { cx, fmtDate, money } from '@/lib/format';
-import { azDate, bakuDay, BASES, DRAWN, flowError, PAYMENT_STATUS, GEOMETRY_RANGE, occasionName, PATTERNS, PLATE_NAME, THEMES, TYPE_INFO, typeName, type CakeConfig, type CakeDesign, type CakePayment } from '@/lib/cake';
+import { azDate, bakuDay, BASES, DRAWN, flowError, payInfoDoubt, payInfoReady, PAYMENT_STATUS, GEOMETRY_RANGE, occasionName, PATTERNS, PLATE_NAME, THEMES, TYPE_INFO, typeName, type CakeConfig, type CakeDesign, type CakePayment } from '@/lib/cake';
 import { CakePlan } from '@/components/cake/CakePlan';
 import { CakePreview } from '@/components/cake/CakePreview';
 import { ErrorNote, Panel, useQuery, type SB } from './shared';
@@ -179,11 +179,11 @@ function Flow({ sb, c, branches, short, info, run }: { sb: SB; c: any; branches:
       {o.status === 'confirmed' && !edit && (
         <>
           {agreed}
-          <p className="whitespace-pre-line break-words rounded-xl border border-ivory/10 p-3 text-ivory-200">{c.payment_info}</p>
-          <p className="text-xs text-ivory-400">Müştəri bunu izləmə səhifəsində görür. WhatsApp mesajı hazır yazılıb, göndərmək üçün siz basmalısınız.</p>
+          {payInfoReady(c.payment_info) ? <p className="whitespace-pre-line break-words rounded-xl border border-ivory/10 p-3 text-ivory-200">{c.payment_info}</p> : <p role="alert" className="rounded-xl bg-shu/25 p-3">Bu sifarişdə tam ödəniş məlumatı yoxdur. Müştəriyə hələ heç nə ödəməmək yazılıb. “Razılaşmanı dəyiş” düyməsi ilə məlumatı yazın.</p>}
+          {payInfoReady(c.payment_info) && <p className="text-xs text-ivory-400">Müştəri bunu izləmə səhifəsində görür. WhatsApp mesajı hazır yazılıb, göndərmək üçün siz basmalısınız.</p>}
           <div className="flex flex-wrap gap-2">
             <button disabled={busy} className="btn-primary !px-5 !py-2.5 text-sm" onClick={() => payment('paid', `№${o.order_number}: ${money(Number(o.total))} hesaba daxil olub? Sifariş hazırlanmaya keçəcək.`)}>Ödənişi təsdiqlə</button>
-            <a className="btn-ghost !px-4 !py-2 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${String(o.phone).replace(/\D/g, '')}?text=${encodeURIComponent(ask)}`}>Ödəniş məlumatını WhatsApp-da göndər</a>
+            {payInfoReady(c.payment_info) && <a className="btn-ghost !px-4 !py-2 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${String(o.phone).replace(/\D/g, '')}?text=${encodeURIComponent(ask)}`}>Ödəniş məlumatını WhatsApp-da göndər</a>}
             <button disabled={busy} className="btn-ghost !px-4 !py-2 text-xs" onClick={() => setEdit(true)}>Razılaşmanı dəyiş</button>
           </div>
         </>
@@ -219,7 +219,7 @@ function Confirm({ sb, c, branches, info, busy, act, onClose }: { sb: SB; c: any
   const base = Number(o.total) - Number(c.price_adjustment ?? 0), diff = Math.round((total - base) * 100) / 100;
   const id = (k: string) => `${k}-${c.id}`;
   const send = () => {
-    const bad = !f.date || f.date < min ? `Tarix ən tezi ${azDate(min)} ola bilər.` : !(total > Number(o.delivery_fee)) ? flowError('cake_price') : !text.trim() ? flowError('cake_payment_info') : null;
+    const bad = !f.date || f.date < min ? `Tarix ən tezi ${azDate(min)} ola bilər.` : !(total > Number(o.delivery_fee)) ? flowError('cake_price') : !payInfoReady(text) ? flowError('cake_payment_info') : null;
     if (bad) return setMsg(bad);
     act(() => sb.rpc('cake_confirm', { p_order: o.id, p_branch: f.branch, p_date: f.date, p_time: f.time, p_total: total, p_info: text, p_note: f.note }));
   };
@@ -236,6 +236,8 @@ function Confirm({ sb, c, branches, info, busy, act, onClose }: { sb: SB; c: any
         <div><label className="label" htmlFor={id('why')}>Qiymət düzəlişi {diff > 0 ? '+' : '−'}{money(Math.abs(diff))}: səbəb (müştəri görür)</label><input id={id('why')} maxLength={200} className="input !py-2 text-sm" value={f.note} onChange={(e) => set({ note: e.target.value })} placeholder="Məs.: əlavə bəzək" /></div>
       )}
       <div><label className="label" htmlFor={id('inf')}>Müştəri üçün ödəniş məlumatı</label><textarea id={id('inf')} rows={3} maxLength={600} className="input resize-none !py-2 text-sm" value={text} onChange={(e) => set({ info: e.target.value })} placeholder="Hara və necə ödəmək lazımdır" /></div>
+      {!payInfoReady(info) && f.info === null && <p className="text-sm text-amber-300">Tənzimləmələrdə ödəniş məlumatı yoxdur. Burada yazmasanız, sifarişi təsdiqləmək olmur.</p>}
+      {payInfoDoubt(text) && <p className="text-sm text-amber-300">{payInfoDoubt(text)}</p>}
       {msg && <p role="alert" className="text-sm text-red-300">{msg}</p>}
       <div className="flex flex-wrap gap-2">
         <button disabled={busy} className="btn-primary !px-5 !py-2.5 text-sm" onClick={send}>{busy ? '…' : onClose ? 'Dəyişikliyi saxla' : 'Sifarişi təsdiqlə'}</button>
@@ -251,6 +253,7 @@ function PaymentInfo({ sb }: { sb: SB }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   if (!q.data) return q.loading ? null : <Panel title="Ödəniş məlumatı"><ErrorNote error={q.error} /><p className="text-sm">Ödəniş mərhələsi bazaya hələ quraşdırılmayıb (supabase/phase5/migration.sql).</p></Panel>;
+  const shown: string = draft ?? q.data.value?.info ?? '';
   const save = async () => {
     const { error } = await sb.from('settings').update({ value: { info: draft!.trim() } }).eq('key', 'cake_payment');
     setMsg(error ? `Xəta: ${error.message}` : 'Yadda saxlanıldı.');
@@ -260,8 +263,10 @@ function PaymentInfo({ sb }: { sb: SB }) {
     <Panel title="Ödəniş məlumatı">
       <p className="mb-3 text-sm text-ivory-400">Müştəri bunu yalnız sifarişi təsdiqlənəndən sonra və ödəniş təsdiqlənənə qədər görür. Hər sifarişi təsdiqləyəndə dəyişmək olar.</p>
       <label className="label" htmlFor="ck-pay">Hara və necə ödəmək lazımdır</label>
-      <textarea id="ck-pay" rows={3} maxLength={600} className="input resize-none text-sm" value={draft ?? q.data.value?.info ?? ''} onChange={(e) => { setMsg(null); setDraft(e.target.value); }} />
-      <div className="mt-3 flex items-center gap-3"><button className="btn-primary !px-5 !py-2.5 text-sm" disabled={draft === null} onClick={save}>Ödəniş məlumatını saxla</button>{msg && <p role="status" className="text-sm">{msg}</p>}</div>
+      <textarea id="ck-pay" rows={3} maxLength={600} className="input resize-none text-sm" value={shown} onChange={(e) => { setMsg(null); setDraft(e.target.value); }} />
+      {!payInfoReady(shown) && <p role="status" className="mt-2 text-sm text-amber-300">{shown.trim() ? 'Məlumat çox qısadır: hara və necə ödəmək lazım olduğunu tam yazın.' : 'Boşdur. Müştəri tort sorğusu göndərə bilir, amma sifarişi təsdiqləyəndə ödəniş məlumatını hər dəfə əl ilə yazmalısınız.'}</p>}
+      {payInfoDoubt(shown) && <p className="mt-2 text-sm text-amber-300">{payInfoDoubt(shown)}</p>}
+      <div className="mt-3 flex items-center gap-3"><button className="btn-primary !px-5 !py-2.5 text-sm" disabled={draft === null || (Boolean(draft.trim()) && !payInfoReady(draft))} onClick={save}>Ödəniş məlumatını saxla</button>{msg && <p role="status" className="text-sm">{msg}</p>}</div>
     </Panel>
   );
 }
