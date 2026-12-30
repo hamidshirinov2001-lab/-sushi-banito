@@ -116,10 +116,10 @@ export function Sets() {
 
 /* ------------------------------------------------------------------ real discounts and the real promo code, nothing else */
 const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avqust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
-/** "5 yanvar, 23:59-dək" in Baku time (many browsers have no Azerbaijani month names) */
+/** "Bitir: 5 yanvar, 23:59" in Baku time (many browsers have no Azerbaijani month names) */
 const until = (iso: string) => {
   const d = new Date(Date.parse(iso) + 4 * 3600_000);
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, saat ${d.toISOString().slice(11, 16)} qədər`;
+  return `Bitir: ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${d.toISOString().slice(11, 16)}`;
 };
 
 function PromoCodeLine({ alone }: { alone: boolean }) {
