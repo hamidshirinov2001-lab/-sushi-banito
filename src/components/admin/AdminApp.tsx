@@ -186,7 +186,7 @@ export function AdminApp() {
     );
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
+    <div className="min-h-screen md:grid md:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="border-b border-ivory/5 bg-ink-900 p-4 md:sticky md:top-0 md:h-screen md:border-b-0 md:border-r md:p-6">
         <div className="flex items-center justify-between md:block">
           <Link href="/"><Logo /></Link>

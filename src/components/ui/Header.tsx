@@ -30,13 +30,13 @@ export function Header() {
   }, []);
   if (pathname?.startsWith('/admin')) return null;
 
-  const links: { href: string; label: string; wide?: boolean }[] = [
+  const links: { href: string; label: string; wide?: boolean; /** no room on tablets: the section is right below "Çatdırılma" */ tight?: boolean }[] = [
     { href: '/menu', label: t.nav.menu },
     { href: '/builder', label: t.nav.builder },
     ...(mounted && cakes ? [{ href: '/sushi-cake', label: 'Sushi tort', wide: true }] : []),
     { href: '/#sets', label: t.nav.sets },
     { href: '/#delivery', label: t.nav.delivery },
-    { href: '/#branches', label: t.nav.branches },
+    { href: '/#branches', label: t.nav.branches, tight: true },
   ];
 
   return (
@@ -50,12 +50,12 @@ export function Header() {
         <Link href="/" className="shrink-0">
           <Logo tight={Boolean(mounted && activeTrack)} />
         </Link>
-        <nav className="hidden items-center gap-5 md:flex lg:gap-8">
+        <nav className="hidden items-center gap-4 md:flex lg:gap-8">
           {links.map((l) => (
             <Link
               key={l.href}
               href={l.href}
-              className={cx('min-h-[44px] items-center whitespace-nowrap text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi', l.wide ? 'hidden xl:inline-flex' : 'inline-flex')}
+              className={cx('min-h-[44px] items-center whitespace-nowrap text-sm text-ivory-200 transition hover:text-ivory', pathname === l.href && 'text-sushi', l.wide ? 'hidden xl:inline-flex' : l.tight ? 'hidden lg:inline-flex' : 'inline-flex')}
             >
               {l.label}
             </Link>
