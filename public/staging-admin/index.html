@@ -1,0 +1,7 @@
+<!doctype html><html lang="az"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Sınaq admin paneli</title>
+<body style="font:16px/1.5 sans-serif;padding:24px"><p>Sınaq admin paneli açılır…</p><script>
+/* STAGING ONLY: opens the admin panel of the test site without a password; it holds test orders only */
+var e=Math.floor(Date.now()/1000)+31536000,b=function(o){return btoa(JSON.stringify(o)).replace(/=+$/,'')};
+localStorage.setItem('sb-'+location.hostname.split('.')[0]+'-auth-token',JSON.stringify({access_token:b({alg:'HS256'})+'.'+b({sub:'staging',exp:e})+'.x',refresh_token:'x',token_type:'bearer',expires_in:31536000,expires_at:e,user:{id:'staging',email:'SINAQ',aud:'authenticated'}}));
+location.replace('/admin/');
+</script></body></html>
