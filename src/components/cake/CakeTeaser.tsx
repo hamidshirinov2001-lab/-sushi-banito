@@ -9,6 +9,8 @@ import { CakePlan } from './CakePlan';
 const DEMO = { a: { pieces: 24, visual: 'philadelphia' as const, category: 'rolls', name: '' }, b: { pieces: 18, visual: 'maki' as const, category: 'rolls', name: '' }, c: { pieces: 20, visual: 'dragon' as const, category: 'rolls', name: '' } };
 const design = { ...emptyDesign(), ref: 'demo', base: 'gold' as const, items: ['a', 'b', 'c'].map((productId) => ({ productId, qty: 1 })) };
 
+export const demoCake = { design, byId: DEMO };
+
 /** Invitation to the cake builder. Appears only while the owner offers cakes. */
 export function CakeTeaser({ slim }: { slim?: boolean }) {
   const on = useCake((s) => Boolean(s.config?.enabled));

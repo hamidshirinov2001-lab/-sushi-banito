@@ -6,6 +6,7 @@ import { useCake } from '@/store/cake';
 import { useCatalog } from '@/store/catalog';
 import { hoursLabel } from '@/lib/hours';
 import { PrivacyToggle } from './PrivacyToggle';
+import { SoundToggle } from './SoundToggle';
 
 export function Footer() {
   const pathname = usePathname();
@@ -49,9 +50,9 @@ export function Footer() {
           </ul>
         </div>
       </div>
-      <div className="container-x mt-14 flex flex-col justify-between gap-3 text-xs text-ivory-200/80 md:flex-row">
+      <div className="container-x mt-14 flex flex-col justify-between gap-3 text-xs text-ivory-200/80 md:flex-row md:items-center">
         <span>© {new Date().getFullYear()} Sushi Banito. Bütün hüquqlar qorunur.</span>
-        <PrivacyToggle />
+        <span className="flex items-center gap-4"><PrivacyToggle /><SoundToggle /></span>
         <span>Sushi çatdırılması Bakı · Sushi sifarişi · Sushi Baku</span>
       </div>
     </footer>

@@ -276,3 +276,22 @@ html[data-site]::after {
 .sec-burgundy, .site-footer { isolation: isolate; }
 /* the paper chapter meets the dark ones with a fine gold line and its own shadow, not a hard cut */
 .washi { position: relative; box-shadow: 0 -1px 0 rgb(201 163 91 / 0.55), 0 1px 0 rgb(201 163 91 / 0.55), 0 -26px 50px -30px #000, 0 26px 50px -30px #000; }
+
+/* ---------- homepage ----------
+ * Graphite, ivory and burgundy: here the shared action colour (header, cart, bottom bar, dialogs) is ivory, burgundy marks orders and offers. */
+html:has(#home) { --c-sushi: 240 231 216; --c-sushi-300: 255 251 243; --c-ivory: 247 242 233; --c-kin: 214 176 104; --glow: none; --glow-touch: none; }
+.hero-photo { height: min(50svh, 78vw); min-height: 220px; }
+.hero-photo::after { content: ''; position: absolute; inset: auto 0 0; height: 45%; pointer-events: none; background: linear-gradient(transparent, rgb(23 23 25)); }
+.hero-photo > button { z-index: 1; }
+@media (min-width: 768px) {
+  .hero { min-height: min(94svh, 900px); }
+  .hero-photo { height: auto; }
+  /* the photo itself fades out (instead of being painted over), so no edge shows against the patterned background */
+  .hero-photo::after { display: none; }
+  .hero::after { content: ''; position: absolute; inset: 0 0 auto; height: 130px; z-index: -1; pointer-events: none; background: linear-gradient(rgb(23 23 25 / 0.7), transparent); }
+  .hero-photo img { -webkit-mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.16) 20%, #000 56%), linear-gradient(#000 78%, transparent); mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.16) 20%, #000 56%), linear-gradient(#000 78%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+}
+/* a deeper burgundy than on the other pages */
+#home .sec-burgundy { background-color: #560a10; background-image: url(/textures/washi.webp), radial-gradient(ellipse 80% 90% at 12% 0%, #6d0e15, transparent 70%), radial-gradient(ellipse 80% 90% at 100% 100%, #36050a, transparent 72%); }
+@media (min-width: 768px) and (max-width: 1100px) { .hero-photo img { -webkit-mask-image: linear-gradient(90deg, transparent 8%, rgb(0 0 0 / 0.22) 38%, #000 76%), linear-gradient(#000 78%, transparent); mask-image: linear-gradient(90deg, transparent 8%, rgb(0 0 0 / 0.22) 38%, #000 76%), linear-gradient(#000 78%, transparent); } }
+.tile-bg { background: radial-gradient(ellipse at 50% 38%, #4a2220, #241a1c 72%); }

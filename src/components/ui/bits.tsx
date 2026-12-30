@@ -3,6 +3,7 @@ import type { BadgeId, Product } from '@/lib/types';
 import { useT } from '@/i18n';
 import { money, cx, SHOW_PLACEHOLDER_BADGES } from '@/lib/format';
 import { unitPrice } from '@/lib/pricing';
+import { isDiscounted } from '@/lib/menu';
 
 const badgeStyle: Record<BadgeId, string> = {
   bestseller: 'bg-sushi text-ink',
@@ -18,7 +19,7 @@ export function Badge({ id }: { id: BadgeId }) {
 
 export function Price({ product, className }: { product: Product; className?: string }) {
   const t = useT();
-  const promo = product.promoPrice != null && product.promoPrice > 0 && product.promoPrice < product.price;
+  const promo = isDiscounted(product);
   return (
     <span className={cx('inline-flex items-baseline gap-2', className)}>
       <span className="font-display text-2xl text-ivory">{money(unitPrice(product))}</span>

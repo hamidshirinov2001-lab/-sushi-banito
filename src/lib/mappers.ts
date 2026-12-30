@@ -9,6 +9,7 @@ export const productFromRow = (r: any): Product => ({
   pieces: r.pieces,
   price: Number(r.price),
   promoPrice: r.promo_price == null ? null : Number(r.promo_price),
+  promoUntil: r.promo_until, // undefined (column not in the database yet) is left out when saving
   description: r.description ?? '',
   ingredients: r.ingredients ?? [],
   imageUrl: r.image_url,
@@ -29,6 +30,7 @@ export const productToRow = (p: Product) => ({
   pieces: p.pieces,
   price: p.price,
   promo_price: p.promoPrice ?? null,
+  promo_until: p.promoUntil,
   description: p.description,
   ingredients: p.ingredients,
   image_url: p.imageUrl ?? null,

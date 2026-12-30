@@ -8,7 +8,9 @@ export const piecesUnknown = (p: Pick<Product, 'category' | 'pieces'>) => p.cate
 export const piecesText = (n: number, uncounted?: boolean) => (uncounted ? `${n} əd. + set` : String(n));
 export const sushiPieces = (p: Product) => (NON_PIECE_CATEGORIES.includes(p.category) ? 0 : p.pieces);
 
-export const unitPrice = (p: Product) => (p.promoPrice != null && p.promoPrice > 0 ? p.promoPrice : p.price);
+/** The same rule as in place_order() and cake_quote() in the database, which has the last word when an order is placed. */
+export const promoRunning = (p: Pick<Product, 'promoPrice' | 'promoUntil'>, at = Date.now()) => p.promoPrice != null && p.promoPrice > 0 && !(p.promoUntil && Date.parse(p.promoUntil) <= at);
+export const unitPrice = (p: Product) => (promoRunning(p) ? p.promoPrice! : p.price);
 
 export interface LineView {
   key: string;
