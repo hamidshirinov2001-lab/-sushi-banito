@@ -74,7 +74,7 @@ function Requests({ sb, branches }: { sb: SB; branches: { id: string; name: stri
           const o = c.orders, st = statusOf(o.status), day = dayOf(c), time = timeOf(c), late = day < bakuDay() && !['completed', 'cancelled'].includes(o.status);
           return (
             <div key={c.id} className="rounded-2xl border border-ivory/5 bg-ink-900/60">
-              <button onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id} className="grid w-full grid-cols-2 items-center gap-2 p-4 text-left text-sm md:grid-cols-[80px_170px_1fr_110px_220px]">
+              <button onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id} className="grid w-full grid-cols-2 items-center gap-2 p-4 text-left text-sm lg:grid-cols-[80px_170px_1fr_110px_220px]">
                 <span className="font-display text-lg text-sushi">№{o.order_number}</span>
                 <span className={cx('font-semibold', late && 'text-red-300')}>{azDate(day)}{time && `, ${time}`}{late && <span className="block text-xs">tarix keçib</span>}</span>
                 <span className="truncate">{o.customer_name}<span className="block text-xs text-ivory-400">{o.phone} · {c.pieces} ədəd</span></span>
