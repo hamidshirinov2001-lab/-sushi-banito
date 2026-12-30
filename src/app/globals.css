@@ -276,3 +276,16 @@ html[data-site]::after {
 .sec-burgundy, .site-footer { isolation: isolate; }
 /* the paper chapter meets the dark ones with a fine gold line and its own shadow, not a hard cut */
 .washi { position: relative; box-shadow: 0 -1px 0 rgb(201 163 91 / 0.55), 0 1px 0 rgb(201 163 91 / 0.55), 0 -26px 50px -30px #000, 0 26px 50px -30px #000; }
+
+/* ---------- homepage ----------
+ * Graphite, ivory and burgundy: here the shared action colour (header, cart, bottom bar, dialogs) is ivory, burgundy marks orders and offers. */
+html:has(#home) { --c-sushi: 240 231 216; --c-sushi-300: 255 251 243; --c-ivory: 247 242 233; --c-kin: 214 176 104; --glow: none; --glow-touch: none; }
+.hero-photo { height: min(50svh, 78vw); min-height: 220px; }
+.hero-photo::after { content: ''; position: absolute; inset: auto 0 0; height: 45%; pointer-events: none; background: linear-gradient(transparent, rgb(23 23 25)); }
+.hero-photo > button { z-index: 1; }
+@media (min-width: 768px) {
+  .hero { min-height: min(94svh, 900px); }
+  .hero-photo { height: auto; }
+  .hero-photo::after { inset: 0; height: auto; background: linear-gradient(90deg, rgb(23 23 25) 2%, rgb(23 23 25 / 0.82) 22%, transparent 58%), linear-gradient(transparent 72%, rgb(23 23 25)), linear-gradient(rgb(23 23 25 / 0.55), transparent 18%); }
+}
+.tile-bg { background: radial-gradient(ellipse at 50% 38%, #4a2220, #241a1c 72%); }

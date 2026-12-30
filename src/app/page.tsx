@@ -1,14 +1,9 @@
 import { pageMeta } from '@/lib/seo';
-import { Hero } from '@/components/sections/Hero';
-import { Showcase } from '@/components/sections/Showcase';
-import { CakeTeaser } from '@/components/cake/CakeTeaser';
-import { RecentlyViewed } from '@/components/sections/HomeSections';
-import { SignatureSets, MenuExplore, Popular, Offers, Delivery, Finale, RevealRoot } from '@/components/sections/Home';
+import { Hero } from '@/components/home/Hero';
+import { Banners, Categories, Delivery, HomeData, MakeYourOwn, Offers, RecentlyViewed, RollPhotos, Sets } from '@/components/home/Sections';
+import { RevealRoot } from '@/components/home/parts';
 
-/*
- * Homepage, in eight chapters:
- * 一 hero · 二 signature sets · 三 menu index · 四 3D sushi experience · 五 popular · 六 offers · 七 delivery · 八 final call.
- */
+/* Homepage: photo hero → campaigns (if any) → sets → offers → categories → rolls → build your own → delivery and branches. */
 export const metadata = pageMeta({
   title: 'Sushi Banito — Sushi çatdırılması Bakı | Sushi sifarişi',
   description:
@@ -19,18 +14,18 @@ export const metadata = pageMeta({
 
 export default function HomePage() {
   return (
-    <>
+    <div id="home">
       <Hero />
-      <SignatureSets />
-      <MenuExplore />
-      <Showcase />
-      <Popular />
-      <RecentlyViewed />
-      <CakeTeaser />
+      <Banners />
+      <Sets />
       <Offers />
+      <Categories />
+      <RollPhotos />
+      <MakeYourOwn />
+      <RecentlyViewed />
       <Delivery />
-      <Finale />
       <RevealRoot />
-    </>
+      <HomeData />
+    </div>
   );
 }

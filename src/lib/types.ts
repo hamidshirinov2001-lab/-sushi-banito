@@ -45,6 +45,8 @@ export interface Product {
   price: number;
   /** Promotional price. When set, it is charged instead of `price` */
   promoPrice?: number | null;
+  /** End of the promotional price (ISO time); empty = until it is removed. Undefined = the column is not in the database yet */
+  promoUntil?: string | null;
   description: string;
   ingredients: string[];
   imageUrl?: string | null;

@@ -6,7 +6,7 @@ import { useUI } from '@/store/ui';
 import { useT } from '@/i18n';
 import { categories, categoryById } from '@/data/categories';
 import { unitPrice } from '@/lib/pricing';
-import { HOT_ROLLS, inTab, isDiscounted, isHotRoll } from '@/lib/menu';
+import { BURGERS, HOT_ROLLS, inTab, isBurger, isDiscounted, isHotRoll } from '@/lib/menu';
 import { cx } from '@/lib/format';
 import { saveMenuPlace, takeMenuPosition } from '@/lib/menuReturn';
 import { ProductCard } from '@/components/ui/ProductCard';
@@ -34,7 +34,7 @@ const fromSearch = (p: URLSearchParams): Filters => {
   const only = (p.get('only') ?? '').split(',');
   const c = p.get('cat') ?? '';
   return {
-    cat: c === HOT_ROLLS || categories.some((x) => x.id === c && x.inMenu) ? c : 'all',
+    cat: c === HOT_ROLLS || c === BURGERS || categories.some((x) => x.id === c && x.inMenu) ? c : 'all',
     q: (p.get('q') ?? '').slice(0, 80),
     sort: SORTS.find((s) => s === p.get('sort')) ?? 'default',
     best: only.includes('best'),
@@ -107,6 +107,7 @@ export function MenuView({ favoritesOnly = false }: { favoritesOnly?: boolean })
       if (!c.inMenu || !base.some((p) => p.category === c.id)) continue;
       out.push({ id: c.id, label: TAB_LABEL[c.id] ?? c.name });
       if (c.id === 'rolls' && base.some(isHotRoll)) out.push({ id: HOT_ROLLS, label: 'İsti rollar' });
+      if (c.id === 'rolls' && base.some(isBurger)) out.push({ id: BURGERS, label: 'Sushi burger' });
     }
     return out;
   }, [base]);

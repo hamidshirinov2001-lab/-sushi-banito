@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Product, VisualKind } from '@/lib/types';
 import { SushiSvg } from '@/components/three/SushiSvg';
 import { srcSet } from '@/lib/productImages';
+import { photoCopy } from '@/lib/photoCopies';
 import { cx } from '@/lib/format';
 
 const STATIC: VisualKind[] = [
@@ -63,7 +64,8 @@ export function ProductImage({
   const photo = photoUrl(product);
   const [near, setNear] = useState(false);
   const slot = useRef<HTMLImageElement>(null);
-  const waiting = Boolean(photo && !product.imageMeta?.widths?.length && !priority && !near && !failed && thumbUrl(product));
+  const m = product.imageMeta?.widths?.length ? product.imageMeta : photoCopy(photo);
+  const waiting = Boolean(photo && !m && !priority && !near && !failed && thumbUrl(product));
   useEffect(() => {
     if (!waiting || !slot.current) return;
     if (!('IntersectionObserver' in window)) return setNear(true);
@@ -76,7 +78,6 @@ export function ProductImage({
     setFailed(true);
     onFallback?.();
   };
-  const m = product.imageMeta;
 
   if (m && m.v === 1 && m.widths?.length && !failed) {
     const mid = m.widths.find((w) => w >= 800) ?? m.widths[m.widths.length - 1];
