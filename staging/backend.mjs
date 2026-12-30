@@ -10,19 +10,30 @@ import products from './products.mjs';
 import defaultConfig from './cake-config.mjs';
 import { bakuDay, cakeProblem, countCake, eligible, fitProblem, priceCake, typeName, azDate } from './cake-rules.mjs';
 
-const free = [['hezi-aslanov', 'Həzi Aslanov', 0], ['ehmedli', 'Əhmədli', 0], ['nzs', 'NZS', 3], ['hovsan', 'Hövsan', 5]];
+// the 38 zones and fees of the site (same as src/data/delivery.ts)
+const slug = (t) => t.toLowerCase().replace(/ə/g, 'e').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ç/g, 'c').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+const FEES = { 0: 'Həzi Aslanov,Əhmədli,Xalqlar Dostluğu,Neftçilər,Qara Qarayev,Köhnə Günəşli,Naxımov,Gəncə prospekti,Naxçıvanski', 3: 'NZS,Babək,Keşlə,UPD,Zığ,Yeni Günəşli,Qaraçuxur,Razın,Koroğlu,Xətai,Ağ Şəhər,Dərnəgül,Heydər Əliyev prospekti,Bülbülə,Sabunçu', 4: 'Əmircan,Zabrat 1', 5: 'Hövsan,Köhnə Suraxanı,Balaxanı', 6: 'Zabrat 2', 7: 'Yeni Suraxanı,Binə', 8: 'Ramana,Məhəmmədli,Mərdəkan', 10: 'Buzovna,Bilgəh', 12: 'Nardaran' };
+const free = Object.entries(FEES).flatMap(([fee, names]) => names.split(',').map((n) => [slug(n), n, Number(fee)]));
 const zones = free.map(([id, name, fee], sort) => ({ id, name, fee, active: true, sort }));
 const branches = [['hezi-aslanov', 'Sushi Banito – Həzi Aslanov'], ['yasamal', 'Sushi Banito – Yasamal']].map(([id, name]) => ({
-  id, name, address: 'SINAQ', phone: '+000', whatsapp: '000000000000', hours: 'SINAQ', coverage: 'SINAQ', zone_ids: [], available: true, is_placeholder: true, open_time: null, close_time: null,
+  id, name, address: 'SINAQ ünvanı', phone: '+000', whatsapp: '000000000000', hours: '', coverage: '', zone_ids: [], available: true, is_placeholder: true, open_time: null, close_time: null,
 }));
+const HOME = { banners: [], instagram: '', promo: 'BANITO10' };
+/** marks, promotional prices and their end typed in the test admin: kept in this preview only */
+const FIELDS = ['is_bestseller', 'promo_price', 'promo_until', 'badges'];
+const menu = (db) => products.map((p) => ({ active: true, updated_at: db.products?.[p.id]?.at ?? '1', ...p, ...db.products?.[p.id]?.set }));
+/** the same rule as supabase/phase6/migration.sql */
+const running = (x) => x.promo_price > 0 && !(x.promo_until && Date.parse(x.promo_until) <= Date.now());
+const charged = (x) => (running(x) ? Number(x.promo_price) : x.price);
+const homeConfig = (db) => { const h = db.settings?.home ?? HOME; return { banners: (h.banners ?? []).filter((b) => b.active === true && String(b.title || '').trim()).map(({ active, ...b }) => b), instagram: h.instagram ?? '', promo: String(h.promo || '').trim().toUpperCase() === 'BANITO10' ? { code: 'BANITO10', type: 'percent', value: 10, min_order: 20, first_order_only: true, expires_at: null } : null }; };
 const round = (n) => Math.round(n * 100) / 100;
 const fail = (m) => { throw new Error(m); };
 
 const promo = (code, subtotal) => String(code || '').trim().toUpperCase() === 'BANITO10' && subtotal >= 20;
 
-const byId = Object.fromEntries(products.map((p) => [p.id, { ...p, promoPrice: p.promo_price }]));
+const cakeMenu = (db) => Object.fromEntries(menu(db).map((p) => [p.id, { ...p, promoPrice: running(p) ? Number(p.promo_price) : null, promo_price: running(p) ? Number(p.promo_price) : null }]));
 /** same refusals as the SQL function cake_quote(); that one is tested on a real PostgreSQL */
-function cakeLines(c, cakeConfig) {
+function cakeLines(c, cakeConfig, byId) {
   const d = { ...c, items: (c.items || []).map((i) => ({ productId: i.product_id, qty: Number(i.qty) })) };
   if (d.items.some((i) => !Number.isInteger(i.qty) || i.qty < 1)) fail('cake_quantity');
   const wrong = d.items.find((i) => !eligible(byId[i.productId], cakeConfig));
@@ -63,12 +74,12 @@ function placeOrder(p, db) {
   const zone = zones.find((z) => z.id === p.zone_id) ?? fail('invalid_zone');
   const branch = branches.find((b) => b.id === p.branch_id) ?? fail('invalid_branch');
   if (phone === '500000098') fail('branch_closed');
-  const cake = p.cake ? cakeLines(p.cake, config(db)) : null;
+  const cake = p.cake ? cakeLines(p.cake, config(db), cakeMenu(db)) : null;
   if (cake && db.orders.some((o) => o.cake?.config_ref === p.cake.ref)) fail('cake_duplicate');
   const items = (p.items ?? []).map((i) => {
-    const x = products.find((q) => q.id === i.product_id) ?? fail(`invalid_product:${i.product_id}`);
+    const x = menu(db).find((q) => q.id === i.product_id) ?? fail(`invalid_product:${i.product_id}`);
     const qty = Math.max(1, Math.min(50, Number(i.qty) || 1));
-    return { name: x.name, qty, unit_price: x.price, line_total: round(x.price * qty), group: i.group_label ?? null, pieces: x.category === 'drinks' ? 0 : x.pieces * qty };
+    return { name: x.name, qty, unit_price: charged(x), line_total: round(charged(x) * qty), group: i.group_label ?? null, pieces: x.category === 'drinks' ? 0 : x.pieces * qty };
   });
   if (cake) items.push(...cake.lines);
   const subtotal = round(items.reduce((s, i) => s + i.line_total, 0));
@@ -146,6 +157,7 @@ function trackOrder(token, db) {
 const rpcs = {
   log_events: () => null,
   cake_config: (a, db) => config(db),
+  home_config: (a, db) => homeConfig(db),
   check_promo: (a) => (promo(a.p_code, a.p_subtotal) ? { valid: true, type: 'percent', value: 10, min_order: 20, first_order_only: true } : { valid: false }),
   place_order: (a, db) => placeOrder(a.payload, db),
   track_order: (a, db) => trackOrder(a.p_token, db),
@@ -159,17 +171,18 @@ const bare = ({ cake, items, ...o }) => o;
 function table(name, method, q, body, db) {
   const eq = (k) => q.get(k)?.replace(/^eq\./, '');
   if (method === 'PATCH') {
-    if (name === 'settings' && ['sushi_cake', 'cake_payment'].includes(eq('key'))) { (db.settings ??= {})[eq('key')] = eq('key') === 'cake_payment' ? { info: safe(String(body.value?.info ?? '')) } : body.value; return []; }
+    if (name === 'settings' && ['sushi_cake', 'cake_payment', 'home'].includes(eq('key'))) { (db.settings ??= {})[eq('key')] = eq('key') === 'cake_payment' ? { info: safe(String(body.value?.info ?? '')) } : body.value; return [{ key: eq('key') }]; }
+    if (name === 'products') { const id = eq('id'), old = menu(db).find((p) => p.id === id) ?? fail('not found'); (db.products ??= {})[id] = { at: new Date().toISOString(), set: { ...db.products[id]?.set, ...Object.fromEntries(FIELDS.filter((k) => k in body).map((k) => [k, body[k]])) } }; return [{ id: old.id }]; }
     if (name === 'orders') { setStatus(db.orders.find((o) => o.id === eq('id')) ?? fail('not found'), body.status); return []; }
     if (name === 'cake_orders') { const c = db.orders.find((o) => o.cake?.id === eq('id'))?.cake ?? fail('not found'); for (const k of ['needs_change', 'staff_note']) if (k in body) c[k] = body[k]; c.updated_at = new Date().toISOString(); return []; }
     return null;
   }
   if (method !== 'GET') return null;
-  if (name === 'products') return products.map((p) => ({ active: true, ...p }));
+  if (name === 'products') return menu(db);
   if (name === 'delivery_zones') return zones;
   if (name === 'branches') return branches;
   if (name === 'admins') return [{ user_id: 'staging' }];
-  if (name === 'settings') { const v = { sushi_cake: config(db), cake_payment: payInfo(db) }[eq('key')]; return v ? [{ key: eq('key'), value: v }] : []; }
+  if (name === 'settings') { const v = { sushi_cake: config(db), cake_payment: payInfo(db), home: db.settings?.home ?? HOME }[eq('key')]; return v ? [{ key: eq('key'), value: v }] : []; }
   if (name === 'cake_orders') return db.orders.filter((o) => o.cake).map((o) => ({ ...o.cake, orders: bare(o) }));
   if (name === 'orders') {
     const st = q.get('status'), want = st?.startsWith('in.') ? st.slice(4, -1).split(',').map((x) => x.replaceAll('"', '')) : st ? [eq('status')] : null;
