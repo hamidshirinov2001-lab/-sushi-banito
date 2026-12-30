@@ -27,13 +27,14 @@ function frame(W, H) {
     const show = async (g, no) => { await a.click(new RegExp('^' + g + ' \\(')); const row = await until(() => [...a.d.querySelectorAll('button[aria-expanded]')].find((b) => b.textContent.includes('№' + no))); if (row.getAttribute('aria-expanded') === 'false') row.click(); await zz(700); };
     for (const [name, id, other] of [['Həzi Aslanov', 'hezi-aslanov', 'yasamal'], ['Yasamal', 'yasamal', 'yasamal']]) {
       const T = name + ': ';
-      const design = { ref: crypto.randomUUID(), type: 'classic', shape: 'round', pattern: 'rings', plate: 'slate', base: 'burgundy', theme: 'birthday', items: [{ productId: roll.id, qty: 7 }], decorations: ['candles'], occasion: 'birthday', date: day(1), time: '18:00', inscription: 'SINAQ', notes: '' };
+      const design = { ref: crypto.randomUUID(), type: 'classic', shape: 'round', pattern: 'rings', plate: 'slate', base: 'burgundy', theme: 'birthday', items: [{ productId: roll.id, qty: 7 }], decorations: ['candles', 'lettering', 'ornaments'], occasion: 'birthday', date: day(1), time: '18:00', inscription: 'SINAQ', notes: '' };
       localStorage.setItem('banito-cart-v1', JSON.stringify({ state: { lines: [{ key: 'c', type: 'cake', qty: 1, design }], promo: null, zoneId: 'nzs', branchId: id }, version: 0 }));
       await m.open('/checkout/'); await until(() => m.d.querySelector('#name')); m.set(m.d.querySelector('#name'), 'SINAQ'); m.set(m.d.querySelector('#phone'), '+994500000011'); m.set(m.d.querySelector('#address'), 'SINAQ 1'); await zz(300);
       ok(T + 'no payment method is asked', !m.t.includes('Kuryerə nağd') && m.t.includes('İndi heç nə ödəmirsiniz')); await m.click('Sorğunu göndər'); await until(() => /Tarix ən tezi/.test(m.t)); ok(T + 'tomorrow is refused (2 days)', true);
       design.date = day(2); localStorage.setItem('banito-cart-v1', JSON.stringify({ state: { lines: [{ key: 'c', type: 'cake', qty: 1, design }], promo: null, zoneId: 'nzs', branchId: id }, version: 0 }));
       await m.open('/checkout/'); await until(() => m.d.querySelector('#name')); m.set(m.d.querySelector('#name'), 'SINAQ'); m.set(m.d.querySelector('#phone'), '+994500000011'); m.set(m.d.querySelector('#address'), 'SINAQ 1'); await zz(300); await m.click('Sorğunu göndər');
       await until(() => m.w.location.pathname.startsWith('/track') && m.t.includes('Sorğunuz operatora çatdı')); const no = m.t.match(/№(\d+)/)[1];
+      ok(T + 'sum: 56 rolls + 20 preparation + 3 + 4 + 6 decorations + 3 delivery = 92', m.t.includes('92.00') && ['Şamlar', 'Yazı lövhəsi', 'Bayram bəzəkləri'].every((x) => m.t.includes(x)) && !m.t.includes('topper'), m.t.slice(-700));
       ok(T + 'request №' + no + ' waits for the operator, no payment', m.t.includes('Hələ ödəniş lazım deyil') && !m.t.includes('PUL GÖNDƏR') && m.side() <= 0);
       await a.click('Yenilə'); await show('Təsdiq gözləyir', no); const o = (await (await fetch('/rest/v1/orders')).json()).find((x) => String(x.order_number) === no);
       ok(T + 'payment before confirmation is refused', !a.btn('Ödənişi təsdiqlə') && (await rpc('cake_payment', { p_order: o.id, p_status: 'paid' })).b.message === 'cake_state');
