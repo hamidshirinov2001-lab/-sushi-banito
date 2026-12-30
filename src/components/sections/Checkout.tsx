@@ -181,6 +181,8 @@ export function Checkout() {
       sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ref, sig, at: Date.now() }));
     } catch {}
 
+    // a cake is paid for only after the operator has confirmed it, so no payment method is asked here
+    const payment: PaymentMethod = cake ? 'online' : form.payment;
     const sb = isSupabaseConfigured;
     // without a database the order goes by WhatsApp: open the window synchronously (avoids popup blockers)
     const win = sb ? null : window.open('', '_blank');
@@ -203,7 +205,7 @@ export function Checkout() {
           promo_code: promo?.code ?? null,
           items: flattenForOrder(lines),
           ...(cake?.type === 'cake' ? { cake: cakePayload(cake.design) } : {}),
-          payment: form.payment,
+          payment,
           channel: 'site',
           client_ref: clientRef.current,
         },
@@ -290,6 +292,7 @@ export function Checkout() {
       </div>
     );
 
+  const hasCake = lines.some((l) => l.type === 'cake');
   const Err = ({ k }: { k: keyof CheckoutForm }) => (errors[k] ? <p id={`err-${k}`} role="alert" className="mt-1 text-xs text-red-300">{errors[k]}</p> : null);
   const aria = (k: keyof CheckoutForm) => ({ 'aria-invalid': Boolean(errors[k]) || undefined, 'aria-describedby': errors[k] ? `err-${k}` : undefined, 'aria-required': true });
 
@@ -339,6 +342,18 @@ export function Checkout() {
             </div>
           </section>
 
+          {hasCake ? (
+          <section className="card p-6 md:p-8" aria-labelledby="cake-flow">
+            <h2 id="cake-flow" className="font-display text-xl font-bold">Sushi tort necə sifariş olunur?</h2>
+            <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ivory-200">
+              <li>Sorğunuzu göndərirsiniz. İndi heç nə ödəmirsiniz.</li>
+              <li>Operator sizinlə əlaqə saxlayıb detalları, tarixi, filialı və yekun qiyməti təsdiqləyir.</li>
+              <li>Ödəniş məlumatı sifarişin izləmə səhifəsində görünür.</li>
+              <li>Ödəniş təsdiqlənəndən sonra tort hazırlanır.</li>
+            </ol>
+            {lines.length > 1 && <p className="mt-4 rounded-xl bg-sushi/10 p-3 text-sm">Səbətdəki digər məhsullar da tortla birlikdə, eyni gündə çatdırılacaq. Onları bu gün istəyirsinizsə, ayrıca sifariş verin.</p>}
+          </section>
+          ) : (
           <section className="card p-6 md:p-8">
             <p className="label">Ödəniş üsulu *</p>
             <div className="grid gap-3 sm:grid-cols-3">
@@ -350,6 +365,7 @@ export function Checkout() {
               ))}
             </div>
           </section>
+          )}
 
           <section className="card p-6 md:p-8">
             <p className="label">{t.checkout.branch} *</p>
@@ -396,7 +412,7 @@ export function Checkout() {
           </div>
           <div className="hairline" />
           <div className="flex items-baseline justify-between">
-            <span>{t.common.total}</span>
+            <span>{hasCake ? 'Təxmini məbləğ' : t.common.total}</span>
             <span className="font-display text-4xl text-sushi">{money(totals.total)}</span>
           </div>
           {belowMin && <p className="text-xs text-red-300">Minimum sifariş: {money(siteConfig.minOrder)}</p>}
@@ -404,9 +420,9 @@ export function Checkout() {
           {isSupabaseConfigured ? (
             <>
               <button type="submit" disabled={busy || belowMin} className="btn-primary w-full !py-4 text-base">
-                {busy ? t.checkout.sending : 'Sifarişi təsdiqlə'}
+                {busy ? t.checkout.sending : hasCake ? 'Sorğunu göndər' : 'Sifarişi təsdiqlə'}
               </button>
-              <p className="text-center text-xs text-ivory-400">Təsdiqdən sonra qəbzi bir toxunuşla WhatsApp-a göndərəcəksiniz. Operator nömrə və ünvanı yoxlayıb sifarişi filiala göndərəcək, mərhələləri canlı izləyəcəksiniz.</p>
+              <p className="text-center text-xs text-ivory-400">{hasCake ? 'Yekun qiyməti operator təsdiqləyir. Ondan əvvəl sizdən ödəniş istənilmir.' : 'Təsdiqdən sonra qəbzi bir toxunuşla WhatsApp-a göndərəcəksiniz. Operator nömrə və ünvanı yoxlayıb sifarişi filiala göndərəcək, mərhələləri canlı izləyəcəksiniz.'}</p>
             </>
           ) : (
             <>

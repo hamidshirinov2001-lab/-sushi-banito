@@ -393,3 +393,30 @@ export const CAKE_ERRORS: Record<string, string> = {
   cake_ref: 'Tortu yenidən səbətə əlavə edin.',
   cake_duplicate: 'Bu tort artıq sifariş edilib. “Sifarişlərim” bölməsinə baxın. Yeni tort üçün onu yenidən hazırlayın.',
 };
+
+/** Payment is a status of its own (cake_orders.payment_status), next to the order status (orders.status). */
+export type CakePayment = 'none' | 'awaiting' | 'paid' | 'refunded';
+export const PAYMENT_STATUS: Record<CakePayment, { label: string; admin: string }> = {
+  none: { label: 'Hələ ödəniş lazım deyil', admin: 'Ödəniş istənilməyib' },
+  awaiting: { label: 'Ödəniş gözlənilir', admin: 'Ödəniş gözlənilir' },
+  paid: { label: 'Ödəniş təsdiqləndi', admin: 'Ödənilib' },
+  refunded: { label: 'Məbləğ qaytarılıb', admin: 'Geri qaytarılıb' },
+};
+/** Order status of a cake as the customer reads it. */
+export const CAKE_STATUS: Record<string, string> = {
+  new: 'Operator təsdiqi gözlənilir', confirmed: 'Operator təsdiqlədi', preparing: 'Hazırlanma mərhələsində', ready: 'Hazırdır',
+  on_the_way: 'Kuryerdə', completed: 'Çatdırıldı', cancelled: 'Ləğv edildi',
+};
+/** What the database refuses to do with a cake order (admin panel). */
+export const FLOW_ERRORS: Record<string, string> = {
+  cake_unconfirmed: 'Əvvəlcə sifarişi “Sushi tortları” bölməsində təsdiqləyin.',
+  cake_unpaid: 'Ödəniş təsdiqlənməyib. Hazırlanmaya yalnız ödənişdən sonra keçmək olar.',
+  cake_state: 'Sifarişin vəziyyəti artıq dəyişib. Siyahını yeniləyin.',
+  cake_missing: 'Bu sifarişdə sushi tort yoxdur.',
+  cake_date: 'Tarix sorğunun göndərildiyi gündən ən azı 2 gün sonra olmalıdır.',
+  cake_price: 'Yekun məbləği yoxlayın: çatdırılmadan çox olmalıdır, qəpik iki rəqəmdən artıq yazılmır.',
+  cake_payment_info: 'Müştəri üçün ödəniş məlumatını yazın.',
+  invalid_branch: 'Filial seçin.',
+  forbidden: 'Bu əməliyyat üçün admin girişi lazımdır.',
+};
+export const flowError = (m: string) => FLOW_ERRORS[m] ?? m;

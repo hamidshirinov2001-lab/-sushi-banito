@@ -8,7 +8,7 @@ import { useUI, type PastOrder } from '@/store/ui';
 import { useCart } from '@/store/cart';
 import { useCatalog } from '@/store/catalog';
 import type { CartLine } from '@/lib/types';
-import { newRef } from '@/lib/cake';
+import { CAKE_STATUS, newRef, PAYMENT_STATUS, type CakePayment } from '@/lib/cake';
 
 const STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: 'Operator təsdiqi gözlənilir', tone: 'text-ivory-200' },
@@ -53,6 +53,9 @@ export function reorder(lines: CartLine[]): { added: number; skipped: number } {
 
 function OrderRow({ o }: { o: PastOrder }) {
   const [status, setStatus] = useState<string | null>(null);
+  const [pay, setPay] = useState<CakePayment | null>(null);
+  // the operator may have agreed on another price with the customer
+  const [total, setTotal] = useState(o.total);
   const byId = useCatalog((s) => s.byId);
   const notify = useUI((s) => s.notify);
   const setCartOpen = useUI((s) => s.setCartOpen);
@@ -61,10 +64,12 @@ function OrderRow({ o }: { o: PastOrder }) {
   useEffect(() => {
     if (!isSupabaseConfigured || !o.token) return;
     let alive = true;
-    rpc<{ status: string }>('track_order', { p_token: o.token }).then(({ data, error }) => {
+    rpc<{ status: string; total?: number; cake?: { payment_status: CakePayment } }>('track_order', { p_token: o.token }).then(({ data, error }) => {
       if (!alive || error) return;
       // no such order any more: the operator deleted it
       setStatus(data ? data.status : 'cancelled');
+      setPay(data?.cake?.payment_status ?? null);
+      if (data?.total != null) setTotal(Number(data.total));
     });
     return () => {
       alive = false;
@@ -85,8 +90,9 @@ function OrderRow({ o }: { o: PastOrder }) {
           <p className="text-xs text-ivory-400">{date(o.at)}</p>
         </div>
         <div className="text-right">
-          <p className="font-display text-lg font-bold">{money(o.total)}</p>
-          {st && <p className={`text-xs font-semibold ${st.tone}`}>{st.label}</p>}
+          <p className="font-display text-lg font-bold">{money(total)}</p>
+          {st && status && <p className={`text-xs font-semibold ${st.tone}`}>{pay ? CAKE_STATUS[status] : st.label}</p>}
+          {pay && (status !== 'cancelled' || pay === 'paid' || pay === 'refunded') && <p className="text-xs text-ivory-400">{PAYMENT_STATUS[pay].label}</p>}
         </div>
       </div>
       <p className="mt-3 line-clamp-2 text-sm text-ivory-200">{names}</p>
