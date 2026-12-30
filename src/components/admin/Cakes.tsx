@@ -2,28 +2,43 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useMemo, useState } from 'react';
 import { cx, fmtDate, money } from '@/lib/format';
-import { azDate, bakuDay, BASES, GEOMETRY_RANGE, occasionName, PATTERNS, PLATE_NAME, THEMES, TYPE_INFO, typeName, type CakeConfig, type CakeDesign } from '@/lib/cake';
+import { azDate, bakuDay, BASES, flowError, PAYMENT_STATUS, GEOMETRY_RANGE, occasionName, PATTERNS, PLATE_NAME, THEMES, TYPE_INFO, typeName, type CakeConfig, type CakeDesign, type CakePayment } from '@/lib/cake';
 import { CakePlan } from '@/components/cake/CakePlan';
 import { CakePreview } from '@/components/cake/CakePreview';
 import { ErrorNote, Panel, useQuery, type SB } from './shared';
 
 /** The order's own status (orders.status) is used, so the operator's program, tracking and this list always agree. */
 const STATUS: [string, string, string][] = [
-  ['new', 'Yeni sorğu', 'bg-sushi text-ink'],
+  ['new', 'Təsdiq gözləyir', 'bg-sushi text-ink'],
   ['confirmed', 'Təsdiqləndi', 'bg-sky-400/20 text-sky-300'],
   ['preparing', 'Hazırlanır', 'bg-amber-400/20 text-amber-300'],
   ['ready', 'Hazırdır', 'bg-teal-400/20 text-teal-300'],
+  ['on_the_way', 'Yoldadır', 'bg-violet-400/20 text-violet-300'],
   ['completed', 'Çatdırıldı', 'bg-emerald-400/20 text-emerald-300'],
   ['cancelled', 'Ləğv edildi', 'bg-shu/25 text-red-300'],
 ];
-const statusOf = (s: string) => STATUS.find((x) => x[0] === s) ?? (s === 'on_the_way' ? ['on_the_way', 'Yoldadır', 'bg-violet-400/20 text-violet-300'] : STATUS[0]);
+const statusOf = (s: string) => STATUS.find((x) => x[0] === s) ?? STATUS[0];
+const PAY_CLS: Record<CakePayment, string> = { none: 'border border-ivory/20 text-ivory-200', awaiting: 'bg-amber-400/20 text-amber-300', paid: 'bg-emerald-400/20 text-emerald-300', refunded: 'border border-ivory/20 text-ivory-200' };
+const payOf = (c: any): CakePayment => c.payment_status ?? 'none';
+/** the day the cake is due: agreed with the customer, or wished for */
+const dayOf = (c: any): string => c.confirmed_date ?? c.event_date;
+const timeOf = (c: any): string => String((c.confirmed_at ? c.confirmed_time : c.event_time) ?? '').slice(0, 5);
+
+/** the queues of the flow; a cancelled order whose money was not returned yet stays in sight */
+const GROUPS: [string, string, (c: any) => boolean][] = [
+  ['new', 'Təsdiq gözləyir', (c) => c.orders.status === 'new'],
+  ['pay', 'Ödəniş gözləyir', (c) => c.orders.status === 'confirmed'],
+  ['make', 'Hazırlanır', (c) => ['preparing', 'ready', 'on_the_way'].includes(c.orders.status)],
+  ['refund', 'Qaytarılmalı', (c) => c.orders.status === 'cancelled' && payOf(c) === 'paid'],
+  ['all', 'Hamısı', () => true],
+];
 
 export function Cakes({ sb, branches }: { sb: SB; branches: { id: string; name: string }[] }) {
   const [tab, setTab] = useState<'orders' | 'settings'>('orders');
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
-        {([['orders', 'Sorğular'], ['settings', 'Tənzimləmələr']] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx('chip', tab === k && 'chip-active')}>{l}</button>)}
+        {([['orders', 'Sifarişlər'], ['settings', 'Tənzimləmələr']] as const).map(([k, l]) => <button key={k} onClick={() => setTab(k)} className={cx('chip', tab === k && 'chip-active')}>{l}</button>)}
       </div>
       {tab === 'orders' ? <Requests sb={sb} branches={branches} /> : <Settings sb={sb} />}
     </div>
@@ -31,43 +46,42 @@ export function Cakes({ sb, branches }: { sb: SB; branches: { id: string; name: 
 }
 
 function Requests({ sb, branches }: { sb: SB; branches: { id: string; name: string }[] }) {
-  const [filter, setFilter] = useState<'open' | 'all'>('open');
+  const [filter, setFilter] = useState('new');
   const [open, setOpen] = useState<string | null>(null);
-  const q = useQuery<any[]>(async () => sb.from('cake_orders').select('*, orders(*)').order('event_date').limit(300), []);
-  const list = (q.data ?? []).filter((c) => c.orders && (filter === 'all' || !['completed', 'cancelled'].includes(c.orders.status)));
+  const q = useQuery<any[]>(async () => sb.from('cake_orders').select('*, orders(*)').order('event_date').limit(500), []);
+  const pay = useQuery<any>(async () => sb.from('settings').select('value').eq('key', 'cake_payment').maybeSingle(), []);
+  const rows = (q.data ?? []).filter((c) => c.orders);
+  const list = rows.filter(GROUPS.find((g) => g[0] === filter)![2]).sort((a, b) => dayOf(a).localeCompare(dayOf(b)));
   const [err, setErr] = useState<string | null>(null);
-  const setStatus = async (c: any, status: string) => {
-    if (status === 'cancelled' && !confirm(`№${c.orders.order_number} ləğv edilsin?`)) return;
-    const { error } = await sb.from('orders').update({ status }).eq('id', c.order_id);
-    setErr(error?.message ?? null);
-    if (!error) q.setData((d) => d?.map((x) => (x.id === c.id ? { ...x, orders: { ...x.orders, status } } : x)) ?? d);
-  };
-  const review = async (c: any, patch: { needs_change?: boolean; staff_note?: string }) => {
-    const { error } = await sb.from('cake_orders').update(patch).eq('id', c.id);
-    setErr(error?.message ?? null);
-    if (!error) q.setData((d) => d?.map((x) => (x.id === c.id ? { ...x, ...patch } : x)) ?? d);
+  /** runs one change, then reads the list again: what is shown is always what the database has */
+  const run = async (f: () => PromiseLike<{ error: any }>): Promise<boolean> => {
+    setErr(null);
+    const { error } = await f();
+    if (error) setErr(flowError(error.message));
+    await q.reload();
+    return !error;
   };
   return (
-    <Panel title="Sushi tort sorğuları" actions={<>
-      {([['open', 'Açıq'], ['all', 'Hamısı']] as const).map(([k, l]) => <button key={k} onClick={() => setFilter(k)} className={cx('chip !py-1.5 text-xs', filter === k && 'chip-active')}>{l}</button>)}
-      <button className="btn-ghost !px-4 !py-2 text-xs" onClick={() => q.reload()}>Yenilə</button>
-    </>}>
+    <Panel title="Sushi tort sifarişləri" actions={<button className="btn-ghost !px-4 !py-2 text-xs" onClick={() => q.reload()}>Yenilə</button>}>
+      <div className="mb-5 flex flex-wrap gap-2">
+        {GROUPS.map(([k, l, f]) => { const n = rows.filter(f).length; return k === 'refund' && !n && filter !== k ? null : <button key={k} aria-pressed={filter === k} onClick={() => setFilter(k)} className={cx('chip !py-1.5 text-xs', filter === k && 'chip-active')}>{l} ({n})</button>; })}
+      </div>
       <ErrorNote error={q.error ?? err} />
       {q.loading && !q.data && <div className="shimmer h-40 rounded-2xl" />}
-      {q.data && !list.length && <p className="py-10 text-center text-sm text-ivory-400">Sorğu yoxdur. Siyahı tədbir tarixinə görə düzülür.</p>}
+      {q.data && !list.length && <p className="py-10 text-center text-sm text-ivory-400">Bu mərhələdə sifariş yoxdur.</p>}
       <div className="space-y-2">
         {list.map((c) => {
-          const o = c.orders, st = statusOf(o.status), late = c.event_date < bakuDay() && !['completed', 'cancelled'].includes(o.status);
+          const o = c.orders, st = statusOf(o.status), day = dayOf(c), time = timeOf(c), late = day < bakuDay() && !['completed', 'cancelled'].includes(o.status);
           return (
             <div key={c.id} className="rounded-2xl border border-ivory/5 bg-ink-900/60">
-              <button onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id} className="grid w-full grid-cols-2 items-center gap-2 p-4 text-left text-sm md:grid-cols-[80px_170px_1fr_110px_150px]">
+              <button onClick={() => setOpen(open === c.id ? null : c.id)} aria-expanded={open === c.id} className="grid w-full grid-cols-2 items-center gap-2 p-4 text-left text-sm md:grid-cols-[80px_170px_1fr_110px_220px]">
                 <span className="font-display text-lg text-sushi">№{o.order_number}</span>
-                <span className={cx('font-semibold', late && 'text-red-300')}>{azDate(c.event_date)}{c.event_time && `, ${String(c.event_time).slice(0, 5)}`}{late && <span className="block text-xs">tarix keçib</span>}</span>
+                <span className={cx('font-semibold', late && 'text-red-300')}>{azDate(day)}{time && `, ${time}`}{late && <span className="block text-xs">tarix keçib</span>}</span>
                 <span className="truncate">{o.customer_name}<span className="block text-xs text-ivory-400">{o.phone} · {c.pieces} ədəd</span></span>
                 <span className="font-display">{money(Number(o.total))}</span>
-                <span className="flex flex-wrap gap-1.5"><span className={cx('rounded-full px-3 py-1 text-xs', st[2])}>{st[1]}</span>{c.needs_change && <span className="rounded-full bg-amber-400/20 px-3 py-1 text-xs text-amber-300">Dəyişiklik lazımdır</span>}</span>
+                <span className="flex flex-wrap gap-1.5"><span className={cx('rounded-full px-3 py-1 text-xs', st[2])}>{st[1]}</span><span className={cx('rounded-full px-3 py-1 text-xs', PAY_CLS[payOf(c)])}>{PAYMENT_STATUS[payOf(c)].admin}</span>{c.needs_change && <span className="rounded-full bg-amber-400/20 px-3 py-1 text-xs text-amber-300">Dəyişiklik lazımdır</span>}</span>
               </button>
-              {open === c.id && <Request c={c} branch={branches.find((b) => b.id === o.branch_id)?.name.replace('Sushi Banito – ', '') ?? o.branch_id} setStatus={(s) => setStatus(c, s)} review={(p) => review(c, p)} />}
+              {open === c.id && <Request key={`${c.id}${c.updated_at}${o.status}`} sb={sb} c={c} branches={branches} info={pay.data?.value?.info ?? ''} run={run} />}
             </div>
           );
         })}
@@ -76,13 +90,17 @@ function Requests({ sb, branches }: { sb: SB; branches: { id: string; name: stri
   );
 }
 
-function Request({ c, branch, setStatus, review }: { c: any; branch: string; setStatus: (s: string) => void; review: (p: { needs_change?: boolean; staff_note?: string }) => void }) {
+type Run = (f: () => PromiseLike<{ error: any }>) => Promise<boolean>;
+
+function Request({ sb, c, branches, info, run }: { sb: SB; c: any; branches: { id: string; name: string }[]; info: string; run: Run }) {
   const o = c.orders;
+  const short = (id: string) => branches.find((b) => b.id === id)?.name.replace('Sushi Banito – ', '') ?? id;
   const [note, setNote] = useState<string>(c.staff_note ?? '');
   // drawn from what was saved with the order, so later menu changes do not alter it
   const byId = useMemo(() => Object.fromEntries(c.items.map((i: any) => [i.product_id, { pieces: i.pieces / i.qty, visual: i.visual, category: i.category, name: i.name }])), [c.items]);
   const design = useMemo<CakeDesign>(() => ({ ref: c.config_ref, ...c.design, items: c.items.map((i: any) => ({ productId: i.product_id, qty: i.qty })), decorations: c.decorations.map((d: any) => d.id), occasion: c.occasion, date: c.event_date, time: c.event_time ?? '', inscription: c.inscription ?? '', notes: c.notes ?? '' }), [c]);
-  const message = `Salam, ${o.customer_name}! Sushi Banito-dan №${o.order_number} sushi tort sifarişinizlə bağlı yazırıq (${azDate(c.event_date)}).${note.trim() ? ` ${note.trim()}` : ''}`;
+  const review = (patch: { needs_change?: boolean; staff_note?: string }) => run(() => sb.from('cake_orders').update(patch).eq('id', c.id));
+  const message = `Salam, ${o.customer_name}! Sushi Banito-dan №${o.order_number} sushi tort sifarişinizlə bağlı yazırıq (${azDate(dayOf(c))}).${note.trim() ? ` ${note.trim()}` : ''}`;
   return (
     <div className="grid gap-5 border-t border-ivory/5 p-4 text-sm lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-3">
@@ -96,40 +114,155 @@ function Request({ c, branch, setStatus, review }: { c: any; branch: string; set
             <p className="text-ivory-400">Altlıq: {BASES[design.base]?.name}, boşqab: {PLATE_NAME[design.plate]}</p>
           </div>
         </div>
-      </div>
-      <div className="space-y-4">
         <div className="space-y-1">
           <p><span className="text-ivory-400">Münasibət:</span> {occasionName(c.occasion)}</p>
-          <p><span className="text-ivory-400">İstənilən vaxt:</span> <b>{azDate(c.event_date)}{c.event_time && `, saat ${String(c.event_time).slice(0, 5)}`}</b></p>
+          <p><span className="text-ivory-400">Müştərinin istədiyi vaxt:</span> <b>{azDate(c.event_date)}{c.event_time && `, saat ${String(c.event_time).slice(0, 5)}`}</b></p>
           {c.inscription && <p><span className="text-ivory-400">Yazı:</span> “{c.inscription}”</p>}
           {c.notes && <p><span className="text-ivory-400">Müştərinin istəyi:</span> {c.notes}</p>}
           <p><span className="text-ivory-400">Ünvan:</span> {o.address}{o.apartment ? `, ${o.apartment}` : ''} · {o.zone_name}</p>
-          <p><span className="text-ivory-400">Filial:</span> {branch} · <span className="text-ivory-400">göndərilib</span> {fmtDate(o.created_at)}</p>
+          <p><span className="text-ivory-400">Filial:</span> {short(o.branch_id)} · <span className="text-ivory-400">göndərilib</span> {fmtDate(o.created_at)}</p>
         </div>
         <ul className="space-y-1 border-t border-ivory/10 pt-3">
           {c.items.map((i: any) => <li key={i.product_id} className="flex justify-between gap-2"><span>{i.name} × {i.qty} <span className="text-ivory-400">({i.pieces} əd.)</span></span><span>{money(Number(i.line_total))}</span></li>)}
           <li className="flex justify-between gap-2 text-ivory-200"><span>Tortun hazırlanması</span><span>{money(Number(c.service_fee))}</span></li>
           {c.decorations.map((d: any) => <li key={d.id} className="flex justify-between gap-2 text-ivory-200"><span>Bəzək: {d.name}</span><span>{money(Number(d.price))}</span></li>)}
           <li className="flex justify-between gap-2 border-t border-ivory/10 pt-1 font-semibold"><span>Tort</span><span>{money(Number(c.total))}</span></li>
+          {Number(c.price_adjustment ?? 0) !== 0 && <li className="flex justify-between gap-2 text-ivory-200"><span>Qiymət düzəlişi{c.price_note ? ` (${c.price_note})` : ''}</span><span>{money(Number(c.price_adjustment))}</span></li>}
           <li className="flex justify-between gap-2 text-ivory-400"><span>Bütün sifariş (endirim {money(Number(o.discount))}, çatdırılma {money(Number(o.delivery_fee))})</span><span>{money(Number(o.total))}</span></li>
         </ul>
+      </div>
+      <div className="space-y-4">
+        <Flow sb={sb} c={c} branches={branches} short={short} info={info} run={run} />
         <div className="rounded-2xl border border-ivory/10 p-3">
           <label className="label" htmlFor={`note-${c.id}`}>Restoranın qeydi (müştəri bunu saytda görmür)</label>
           <textarea id={`note-${c.id}`} rows={2} maxLength={500} className="input resize-none !py-2 text-sm" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Məs.: bu düzülüş mümkün deyil, iki mərtəbəli təklif edirik" />
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button className="btn-ghost !px-4 !py-2 text-xs" disabled={note === (c.staff_note ?? '')} onClick={() => review({ staff_note: note })}>Qeydi saxla</button>
-            <button className={cx('rounded-full border px-4 py-2 text-xs', c.needs_change ? 'border-amber-300/60 bg-amber-400/20 text-amber-300' : 'border-ivory/20')} aria-pressed={c.needs_change} onClick={() => review({ needs_change: !c.needs_change })}>{c.needs_change ? '✓ Dəyişiklik istənilib' : 'Dəyişiklik istə'}</button>
+            {o.status === 'new' && <button className={cx('rounded-full border px-4 py-2 text-xs', c.needs_change ? 'border-amber-300/60 bg-amber-400/20 text-amber-300' : 'border-ivory/20')} aria-pressed={c.needs_change} onClick={() => review({ needs_change: !c.needs_change })}>{c.needs_change ? '✓ Dəyişiklik istənilib' : 'Dəyişiklik istə'}</button>}
             <a className="btn-ghost !px-4 !py-2 text-xs" href={`tel:${o.phone}`}>Zəng et</a>
             <a className="btn-ghost !px-4 !py-2 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${String(o.phone).replace(/\D/g, '')}?text=${encodeURIComponent(message)}`}>WhatsApp-da yaz</a>
           </div>
         </div>
-        <div>
-          <p className="label">Status</p>
-          <div className="flex flex-wrap gap-1.5">{STATUS.map(([k, l, cls]) => <button key={k} aria-pressed={o.status === k} onClick={() => setStatus(k)} className={cx('min-h-[36px] rounded-full px-3 text-xs transition', o.status === k ? cls : 'border border-ivory/10 text-ivory-400 hover:border-ivory/40')}>{l}</button>)}</div>
-          {o.status === 'new' && <p className="mt-2 text-xs text-ivory-400">Tarix özü təsdiqlənmir: müştəri ilə razılaşandan sonra “Təsdiqləndi” seçin.</p>}
-        </div>
       </div>
     </div>
+  );
+}
+
+/** The next step of the order. The database enforces the same order of steps, whatever is pressed here. */
+function Flow({ sb, c, branches, short, info, run }: { sb: SB; c: any; branches: { id: string; name: string }[]; short: (id: string) => string; info: string; run: Run }) {
+  const o = c.orders, pay = payOf(c);
+  const [edit, setEdit] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const act = async (f: () => PromiseLike<{ error: any }>, question?: string) => {
+    if (busy || (question && !confirm(question))) return;
+    setBusy(true);
+    const ok = await run(f);
+    setBusy(false);
+    if (ok) setEdit(false);
+  };
+  const status = (s: string, question?: string) => act(() => sb.from('orders').update({ status: s }).eq('id', o.id), question);
+  const payment = (s: CakePayment, question: string) => act(() => sb.rpc('cake_payment', { p_order: o.id, p_status: s }), question);
+  const cancel = !['completed', 'cancelled'].includes(o.status) && <button disabled={busy} className="min-h-[40px] rounded-full border border-red-300/40 px-4 text-xs text-red-300" onClick={() => status('cancelled', pay === 'paid' ? `№${o.order_number} ödənilib. Ləğv etsəniz, ${money(Number(o.total))} müştəriyə qaytarılmalıdır. Ləğv edilsin?` : `№${o.order_number} ləğv edilsin?`)}>Ləğv et</button>;
+  const agreed = c.confirmed_at && (
+    <p className="text-ivory-200">Razılaşdırılıb: <b>{azDate(c.confirmed_date)}{timeOf(c) && `, saat ${timeOf(c)}`}</b>, {short(o.branch_id)}, <b>{money(Number(o.total))}</b>.</p>
+  );
+  const link = typeof window === 'undefined' ? '' : `${window.location.origin}/track/?t=${o.track_token}`;
+  const ask = `Salam, ${o.customer_name}! №${o.order_number} sushi tort sifarişiniz təsdiqləndi.\nTarix: ${azDate(dayOf(c))}${timeOf(c) ? `, saat ${timeOf(c)}` : ''}\nFilial: ${short(o.branch_id)}\nYekun məbləğ: ${Number(o.total).toFixed(2)} AZN\n\nÖdəniş məlumatı:\n${c.payment_info ?? ''}\n\nSifarişi izləyin: ${link}`;
+  const NEXT: Record<string, [string, string]> = { preparing: ['ready', 'Tort hazırdır'], ready: ['on_the_way', 'Kuryerə verildi'], on_the_way: ['completed', 'Çatdırıldı'] };
+  return (
+    <div className="space-y-3 rounded-2xl border border-sushi/40 p-4">
+      <div className="flex flex-wrap gap-x-6 gap-y-1">
+        <p><span className="text-ivory-400">Sifariş:</span> <b>{statusOf(o.status)[1]}</b></p>
+        <p><span className="text-ivory-400">Ödəniş:</span> <b>{PAYMENT_STATUS[pay].admin}</b>{c.paid_at && <span className="text-ivory-400"> · {fmtDate(c.paid_at)}</span>}</p>
+      </div>
+      {(o.status === 'new' || edit) && <Confirm sb={sb} c={c} branches={branches} info={c.payment_info ?? info} busy={busy} act={act} onClose={edit ? () => setEdit(false) : undefined} />}
+      {o.status === 'confirmed' && !edit && (
+        <>
+          {agreed}
+          <p className="whitespace-pre-line break-words rounded-xl border border-ivory/10 p-3 text-ivory-200">{c.payment_info}</p>
+          <p className="text-xs text-ivory-400">Müştəri bunu izləmə səhifəsində görür. WhatsApp mesajı hazır yazılıb, göndərmək üçün siz basmalısınız.</p>
+          <div className="flex flex-wrap gap-2">
+            <button disabled={busy} className="btn-primary !px-5 !py-2.5 text-sm" onClick={() => payment('paid', `№${o.order_number}: ${money(Number(o.total))} hesaba daxil olub? Sifariş hazırlanmaya keçəcək.`)}>Ödənişi təsdiqlə</button>
+            <a className="btn-ghost !px-4 !py-2 text-xs" target="_blank" rel="noreferrer" href={`https://wa.me/${String(o.phone).replace(/\D/g, '')}?text=${encodeURIComponent(ask)}`}>Ödəniş məlumatını WhatsApp-da göndər</a>
+            <button disabled={busy} className="btn-ghost !px-4 !py-2 text-xs" onClick={() => setEdit(true)}>Razılaşmanı dəyiş</button>
+          </div>
+        </>
+      )}
+      {NEXT[o.status] && (
+        <>
+          {agreed}
+          <div className="flex flex-wrap gap-2">
+            <button disabled={busy} className="btn-primary !px-5 !py-2.5 text-sm" onClick={() => status(NEXT[o.status][0])}>{NEXT[o.status][1]}</button>
+            {o.status === 'preparing' && !o.ops_claimed_at && !o.ops_imported_at && <button disabled={busy} className="btn-ghost !px-4 !py-2 text-xs" onClick={() => payment('awaiting', 'Ödəniş təsdiqi geri götürülsün? Sifariş yenidən ödəniş gözləyəcək.')}>Ödəniş təsdiqini geri götür</button>}
+          </div>
+        </>
+      )}
+      {o.status === 'completed' && agreed}
+      {o.status === 'cancelled' && (pay === 'paid'
+        ? <div className="space-y-2"><p className="font-semibold text-amber-300">Müştəriyə {money(Number(o.total))} qaytarılmalıdır.</p><button disabled={busy} className="btn-ghost !px-4 !py-2 text-xs" onClick={() => payment('refunded', `${money(Number(o.total))} müştəriyə qaytarılıb?`)}>Məbləğ qaytarıldı</button></div>
+        : pay !== 'refunded' && <button disabled={busy} className="btn-ghost !px-4 !py-2 text-xs" onClick={() => status(c.confirmed_at ? 'confirmed' : 'new')}>Sifarişi bərpa et</button>)}
+      {cancel}
+    </div>
+  );
+}
+
+function Confirm({ sb, c, branches, info, busy, act, onClose }: { sb: SB; c: any; branches: { id: string; name: string }[]; info: string; busy: boolean; act: (f: () => PromiseLike<{ error: any }>) => void; onClose?: () => void }) {
+  const o = c.orders;
+  const [f, setF] = useState({ branch: o.branch_id as string, date: dayOf(c), time: timeOf(c), total: Number(o.total).toFixed(2), info: null as string | null, note: (c.price_note ?? '') as string });
+  const [msg, setMsg] = useState<string | null>(null);
+  const set = (p: Partial<typeof f>) => { setMsg(null); setF((x) => ({ ...x, ...p })); };
+  // counted from the day the request was sent, and never in the past
+  const min = [bakuDay(2, Date.parse(o.created_at)), bakuDay()].sort()[1];
+  const total = Number(String(f.total).replace(',', '.'));
+  // prefilled from the settings, which may arrive after this form
+  const text = f.info ?? info;
+  const base = Number(o.total) - Number(c.price_adjustment ?? 0), diff = Math.round((total - base) * 100) / 100;
+  const id = (k: string) => `${k}-${c.id}`;
+  const send = () => {
+    const bad = !f.date || f.date < min ? `Tarix ən tezi ${azDate(min)} ola bilər.` : !(total > Number(o.delivery_fee)) ? flowError('cake_price') : !text.trim() ? flowError('cake_payment_info') : null;
+    if (bad) return setMsg(bad);
+    act(() => sb.rpc('cake_confirm', { p_order: o.id, p_branch: f.branch, p_date: f.date, p_time: f.time, p_total: total, p_info: text, p_note: f.note }));
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-ivory-200">{onClose ? 'Razılaşmanı dəyişin. Müştəri yeni məlumatı izləmə səhifəsində görəcək.' : 'Müştəri ilə əlaqə saxlayın, razılaşdığınızı yazın və təsdiqləyin. Bundan sonra müştəri ödəniş məlumatını görəcək.'}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div><label className="label" htmlFor={id('br')}>Filial</label><select id={id('br')} className="input !py-2 text-sm" value={f.branch} onChange={(e) => set({ branch: e.target.value })}>{branches.map((b) => <option key={b.id} value={b.id}>{b.name.replace('Sushi Banito – ', '')}</option>)}</select></div>
+        <div><label className="label" htmlFor={id('tot')}>Yekun məbləğ, çatdırılma daxil (₼)</label><input id={id('tot')} inputMode="decimal" className="input !py-2 text-sm" value={f.total} onChange={(e) => set({ total: e.target.value })} /></div>
+        <div><label className="label" htmlFor={id('day')}>Tarix</label><input id={id('day')} type="date" min={min} className="input !py-2 text-sm" value={f.date} onChange={(e) => set({ date: e.target.value })} /></div>
+        <div><label className="label" htmlFor={id('tm')}>Saat</label><input id={id('tm')} type="time" className="input !py-2 text-sm" value={f.time} onChange={(e) => set({ time: e.target.value })} /></div>
+      </div>
+      {Number.isFinite(diff) && diff !== 0 && (
+        <div><label className="label" htmlFor={id('why')}>Qiymət düzəlişi {diff > 0 ? '+' : '−'}{money(Math.abs(diff))}: səbəb (müştəri görür)</label><input id={id('why')} maxLength={200} className="input !py-2 text-sm" value={f.note} onChange={(e) => set({ note: e.target.value })} placeholder="Məs.: əlavə bəzək" /></div>
+      )}
+      <div><label className="label" htmlFor={id('inf')}>Müştəri üçün ödəniş məlumatı</label><textarea id={id('inf')} rows={3} maxLength={600} className="input resize-none !py-2 text-sm" value={text} onChange={(e) => set({ info: e.target.value })} placeholder="Hara və necə ödəmək lazımdır" /></div>
+      {msg && <p role="alert" className="text-sm text-red-300">{msg}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button disabled={busy} className="btn-primary !px-5 !py-2.5 text-sm" onClick={send}>{busy ? '…' : onClose ? 'Dəyişikliyi saxla' : 'Sifarişi təsdiqlə'}</button>
+        {onClose && <button className="btn-ghost !px-4 !py-2 text-xs" onClick={onClose}>Bağla</button>}
+      </div>
+    </div>
+  );
+}
+
+/** Account details customers see after their order is confirmed; kept apart from the public cake settings. */
+function PaymentInfo({ sb }: { sb: SB }) {
+  const q = useQuery<any>(async () => sb.from('settings').select('value').eq('key', 'cake_payment').maybeSingle(), []);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!q.data) return q.loading ? null : <Panel title="Ödəniş məlumatı"><ErrorNote error={q.error} /><p className="text-sm">Ödəniş mərhələsi bazaya hələ quraşdırılmayıb (supabase/phase5/migration.sql).</p></Panel>;
+  const save = async () => {
+    const { error } = await sb.from('settings').update({ value: { info: draft!.trim() } }).eq('key', 'cake_payment');
+    setMsg(error ? `Xəta: ${error.message}` : 'Yadda saxlanıldı.');
+    if (!error) { await q.reload(); setDraft(null); }
+  };
+  return (
+    <Panel title="Ödəniş məlumatı">
+      <p className="mb-3 text-sm text-ivory-400">Müştəri bunu yalnız sifarişi təsdiqlənəndən sonra və ödəniş təsdiqlənənə qədər görür. Hər sifarişi təsdiqləyəndə dəyişmək olar.</p>
+      <label className="label" htmlFor="ck-pay">Hara və necə ödəmək lazımdır</label>
+      <textarea id="ck-pay" rows={3} maxLength={600} className="input resize-none text-sm" value={draft ?? q.data.value?.info ?? ''} onChange={(e) => { setMsg(null); setDraft(e.target.value); }} />
+      <div className="mt-3 flex items-center gap-3"><button className="btn-primary !px-5 !py-2.5 text-sm" disabled={draft === null} onClick={save}>Ödəniş məlumatını saxla</button>{msg && <p role="status" className="text-sm">{msg}</p>}</div>
+    </Panel>
   );
 }
 
@@ -149,7 +282,7 @@ function Settings({ sb }: { sb: SB }) {
   const usable = c.products.filter((id) => { const p = prods.data!.find((x) => x.id === id); return p && !reason(p); });
   const range = (id: string) => GEOMETRY_RANGE[(id === 'custom' ? 'heart' : id) as keyof typeof GEOMETRY_RANGE];
   const save = async () => {
-    const bad = !Number.isInteger(c.lead_days) || c.lead_days < 0 || c.lead_days > 30 ? 'Hazırlıq müddəti 0–30 gün olmalıdır'
+    const bad = !Number.isInteger(c.lead_days) || c.lead_days < 2 || c.lead_days > 30 ? 'Hazırlıq müddəti 2–30 gün olmalıdır'
       : !Number.isInteger(c.max_days) || c.max_days < c.lead_days || c.max_days > 365 ? 'Ən uzaq tarix düzgün deyil'
       : c.types.some((t) => t.on && (!(t.min >= range(t.id).min) || !(t.max <= range(t.id).max) || t.min > t.max)) ? 'Tort növlərinin ədəd həddini yoxlayın'
       : c.decorations.some((d) => d.on && (!d.name.trim() || !(Number(d.price) >= 0))) ? 'Bəzəyin adını və qiymətini yazın'
@@ -171,11 +304,12 @@ function Settings({ sb }: { sb: SB }) {
       <Panel title="Sushi tort sifarişi">
         <label className="flex items-start gap-3 text-sm"><input type="checkbox" className={cx(box, 'mt-0.5')} checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /><span><b>Müştərilər sushi tort sifariş edə bilsin</b><span className="mt-0.5 block text-ivory-400">Söndürülübsə, saytda sushi tort təklifi görünmür.</span></span></label>
         <div className="mt-5 grid gap-4 sm:grid-cols-3">
-          <div><label className="label" htmlFor="ck-lead">Hazırlıq üçün ən azı (gün)</label><input id="ck-lead" type="number" min={0} max={30} className={num} value={Number.isNaN(c.lead_days) ? '' : c.lead_days} onChange={(e) => set({ lead_days: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
+          <div><label className="label" htmlFor="ck-lead">Hazırlıq üçün ən azı (gün)</label><input id="ck-lead" type="number" min={2} max={30} className={num} value={Number.isNaN(c.lead_days) ? '' : c.lead_days} onChange={(e) => set({ lead_days: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
           <div><label className="label" htmlFor="ck-max">Ən çoxu neçə gün sonraya</label><input id="ck-max" type="number" min={1} max={365} className={num} value={Number.isNaN(c.max_days) ? '' : c.max_days} onChange={(e) => set({ max_days: e.target.value === '' ? NaN : Number(e.target.value) })} /></div>
           <div className="text-sm"><p className="label">Sabit qaydalar</p><p className="text-ivory-200">Hazırlanma haqqı 20.00 ₼. Minimum {c.min_rolls} roll və ya {c.min_set_pieces}+ ədədlik set.</p></div>
         </div>
       </Panel>
+      <PaymentInfo sb={sb} />
       <Panel title={`Tort üçün uyğun məhsullar (${usable.length})`}>
         <p className="mb-4 text-sm text-ivory-400">Yalnız burada seçdikləriniz tort üçün təklif olunur. Sous, içki və qəlyanaltı buraya düşmür.</p>
         {(['rolls', 'sets'] as const).map((k) => (

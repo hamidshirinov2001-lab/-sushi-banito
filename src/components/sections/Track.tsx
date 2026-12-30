@@ -12,6 +12,7 @@ import { BackToMenu } from '@/components/ui/BackToMenu';
 import { fmtClock, fmtDate, fmtTime } from '@/lib/dates';
 import { useUI } from '@/store/ui';
 import { siteConfig } from '@/data/site';
+import { azDate, CAKE_STATUS, PAYMENT_STATUS, type CakePayment } from '@/lib/cake';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface Tracked {
@@ -35,6 +36,8 @@ interface Tracked {
   promo_code: string | null;
   notes: string | null;
   items: { name: string; qty: number; unit_price: number; line_total: number; group: string | null }[];
+  /** sushi cake orders only */
+  cake?: { payment_status: CakePayment; confirmed_at?: string | null; paid_at?: string | null; price_note?: string | null; date?: string; time?: string; payment_info?: string | null };
 }
 
 const STEPS = [
@@ -56,13 +59,81 @@ function receiptText(o: Tracked) {
   L.push('');
   if (Number(o.discount) > 0) L.push(`Endirim${o.promo_code ? ` (${o.promo_code})` : ''}: −${Number(o.discount).toFixed(2)} ₼`);
   L.push(`Çatdırılma: ${Number(o.delivery_fee) ? `${Number(o.delivery_fee).toFixed(2)} ₼` : 'pulsuz'}`);
-  L.push(`YEKUN: ${Number(o.total).toFixed(2)} ₼ · ${PAYMENT_LABEL[o.payment] ?? o.payment}`);
+  L.push(o.cake ? `${o.cake.confirmed_at ? 'YEKUN' : 'Təxmini məbləğ'}: ${Number(o.total).toFixed(2)} ₼` : `YEKUN: ${Number(o.total).toFixed(2)} ₼ · ${PAYMENT_LABEL[o.payment] ?? o.payment}`);
   if (o.notes) L.push(`Qeyd: ${o.notes}`);
   return L.join('\n');
 }
 const waHref = (o: Tracked) => `https://wa.me/${siteConfig.phone.replace(/\D/g, '')}?text=${encodeURIComponent(receiptText(o))}`;
 
-function CancelledNotice({ number }: { number?: number | null }) {
+const CAKE_STEPS = [
+  { key: 'new', label: 'Sorğu göndərildi' },
+  { key: 'confirmed', label: 'Operator təsdiqi' },
+  { key: 'paid', label: 'Ödəniş' },
+  { key: 'preparing', label: 'Hazırlanma' },
+  { key: 'ready', label: 'Hazırdır' },
+  { key: 'on_the_way', label: 'Kuryerdə' },
+  { key: 'completed', label: 'Çatdırıldı' },
+];
+
+/** A cake is requested, confirmed by the operator, paid, then made; the order and the payment each have their own status. */
+function CakeProgress({ o }: { o: Tracked }) {
+  const [copied, setCopied] = useState(false);
+  const c = o.cake!;
+  const pay = c.payment_status;
+  // index of the step that is going on now
+  const now = o.status === 'new' ? 1 : o.status === 'confirmed' ? 2 : CAKE_STEPS.findIndex((s) => s.key === o.status);
+  const day = c.date ? `${azDate(c.date)}${c.time ? `, saat ${c.time}` : ''}` : '';
+  const at = (k: string) => (k === 'paid' ? c.paid_at : k === 'confirmed' ? c.confirmed_at : k === 'preparing' ? null : o.status_times?.[k]);
+  const sub: Record<string, string> = {
+    new: '', confirmed: o.status === 'new' ? 'Operator sizinlə əlaqə saxlayacaq' : `${day}${o.branch ? `, ${o.branch.replace('Sushi Banito – ', '')}` : ''}`,
+    paid: PAYMENT_STATUS[pay]?.label ?? '', preparing: now >= 3 ? `Tort ${day} üçün hazırlanır` : 'Ödəniş təsdiqlənəndən sonra başlayır', ready: '', on_the_way: '', completed: '',
+  };
+  const text = `Salam! №${o.order_number} sushi tort sifarişinin ödəniş qəbzini göndərirəm. Məbləğ: ${Number(o.total).toFixed(2)} AZN.`;
+  return (
+    <div>
+      <dl className="mb-6 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-ivory/10 p-4"><dt className="text-xs text-ivory-400">Sifariş</dt><dd className="mt-0.5 font-semibold">{CAKE_STATUS[o.status] ?? o.status}</dd></div>
+        <div className="rounded-2xl border border-ivory/10 p-4"><dt className="text-xs text-ivory-400">Ödəniş</dt><dd className="mt-0.5 font-semibold">{PAYMENT_STATUS[pay]?.label ?? pay}</dd></div>
+      </dl>
+      {o.status === 'new' && (
+        <div className="mb-6">
+          <h2 className="font-display text-2xl font-bold">Sorğunuz operatora çatdı</h2>
+          <p className="mt-2 text-ivory-200">Operator sizinlə əlaqə saxlayıb detalları, tarixi, filialı və yekun qiyməti dəqiqləşdirəcək. Bundan əvvəl heç nə ödəməyin. İstədiyiniz vaxt: {day}.</p>
+          <a href={waHref(o)} target="_blank" rel="noopener noreferrer" className="btn-ghost mt-4 min-h-[44px] !whitespace-normal">Operatora WhatsApp-da yaz</a>
+        </div>
+      )}
+      {o.status === 'confirmed' && pay === 'awaiting' && (
+        <div className="mb-6 rounded-2xl border border-sushi bg-sushi/10 p-5">
+          <h2 className="font-display text-2xl font-bold">Ödəniş: {money(Number(o.total))}</h2>
+          <p className="mt-1 text-sm text-ivory-200">Operator sifarişi təsdiqlədi: {day}. Ödəniş təsdiqlənəndən sonra tort hazırlanmağa başlayır.</p>
+          {c.payment_info && <p className="mt-4 select-all whitespace-pre-line break-words rounded-xl bg-ink-900/60 p-4 font-medium" data-testid="pay-info">{c.payment_info}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            {c.payment_info && <button type="button" className="btn-ghost min-h-[44px]" onClick={() => navigator.clipboard?.writeText(c.payment_info!).then(() => setCopied(true), () => {})}>{copied ? '✓ Kopyalandı' : 'Məlumatı kopyala'}</button>}
+            <a className="btn min-h-[44px] !whitespace-normal bg-[#25D366] font-bold text-[#141516] hover:bg-[#2ee077]" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${siteConfig.phone.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`}>Ödəniş qəbzini göndər</a>
+          </div>
+        </div>
+      )}
+      {c.price_note && o.status !== 'new' && <p className="mb-6 text-sm text-ivory-200"><span className="text-ivory-400">Qiymət düzəlişinin səbəbi:</span> {c.price_note}</p>}
+      <ol className="space-y-1">
+        {CAKE_STEPS.map((s, i) => {
+          const done = i < now || o.status === 'completed', cur = i === now && !done, t = at(s.key);
+          return (
+            <li key={s.key} aria-current={cur ? 'step' : undefined} className="relative flex gap-4 pb-4 last:pb-0">
+              {i < CAKE_STEPS.length - 1 && <span aria-hidden className={cx('absolute left-[17px] top-9 h-[calc(100%-36px)] w-0.5', done ? 'bg-sushi' : 'bg-ivory/10')} />}
+              <span aria-hidden className={cx('grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-bold', done ? 'bg-sushi text-ink' : cur ? 'bg-sushi/20 ring-2 ring-sushi' : 'bg-ink-700 text-ivory-400')}>{done ? '✓' : i + 1}</span>
+              <div className="min-w-0 pt-1">
+                <p className={cx('font-semibold', !done && !cur && 'text-ivory-400')}>{s.label}{cur && <span className="ml-2 rounded-full bg-sushi px-2 py-0.5 text-[11px] font-bold text-ink">indi</span>}</p>
+                {(sub[s.key] || (done && t)) && <p className="text-sm text-ivory-400">{[sub[s.key], done && t ? fmtDate(t) : ''].filter(Boolean).join(' · ')}</p>}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function CancelledNotice({ number, pay }: { number?: number | null; pay?: CakePayment }) {
   return (
     <div className="container-x pb-24 pt-28 md:pt-36">
       <div role="alert" className="card mx-auto max-w-xl p-8 text-center md:p-10">
@@ -71,6 +142,7 @@ function CancelledNotice({ number }: { number?: number | null }) {
         <p className="mt-3 text-ivory-200">
           {number ? `№${number} sifarişiniz` : 'Bu sifariş'} operator tərəfindən ləğv edilib. Sual yaranarsa, bizə zəng edin.
         </p>
+        {(pay === 'paid' || pay === 'refunded') && <p className="mt-3 font-semibold">{pay === 'paid' ? 'Ödənişinizin qaytarılması üçün operator sizinlə əlaqə saxlayacaq.' : 'Ödədiyiniz məbləğ qaytarılıb.'}</p>}
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <a href={`tel:${siteConfig.phone}`} className="btn-ghost">📞 {siteConfig.phoneDisplay}</a>
           <BackToMenu className="btn-primary">Menyuya qayıt</BackToMenu>
@@ -163,7 +235,7 @@ export function Track() {
 
   // live updates every 15 s until the order is finished
   useEffect(() => {
-    if (o ? o.status === 'completed' || o.status === 'cancelled' : state !== 'error') return;
+    if (o ? o.status === 'completed' || (o.status === 'cancelled' && o.cake?.payment_status !== 'paid') : state !== 'error') return;
     const id = setInterval(load, 15000);
     const vis = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', vis);
@@ -206,7 +278,7 @@ export function Track() {
     );
   if (!o) return <div className="container-x pt-32" role="status" aria-label="Sifariş yüklənir"><div className="shimmer h-96 rounded-3xl" /></div>;
 
-  if (o.status === 'cancelled') return <CancelledNotice number={o.order_number} />;
+  if (o.status === 'cancelled') return <CancelledNotice number={o.order_number} pay={o.cake?.payment_status} />;
   const waiting = o.status === 'new';
   const idx = STEPS.findIndex((s) => s.match.includes(o.status));
   const timeOf = (k: string) => o.status_times?.[k];
@@ -219,7 +291,7 @@ export function Track() {
           <h1 className="h-display text-4xl md:text-6xl">Sifariş №{o.order_number}</h1>
           <p className="mt-2 text-sm text-ivory-400">
             {o.customer_name && `${o.customer_name}, `}
-            {waiting ? `göndərilib ${hm(o.created_at)} · operator təsdiqi gözlənilir` : `qəbul edilib ${hm(timeOf('confirmed') || o.created_at)} · ${o.branch}`}
+            {o.cake ? `sushi tort sorğusu göndərilib ${fmtDate(o.created_at)}` : waiting ? `göndərilib ${hm(o.created_at)} · operator təsdiqi gözlənilir` : `qəbul edilib ${hm(timeOf('confirmed') || o.created_at)} · ${o.branch}`}
           </p>
         </div>
         <div className="flex gap-2">
@@ -231,7 +303,7 @@ export function Track() {
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[1fr_420px]">
         {/* timeline */}
         <section className="card p-6 md:p-8 print:hidden">
-          {waiting ? (
+          {o.cake ? <CakeProgress o={o} /> : waiting ? (
             <div>
               <p className="eyebrow mb-2">Son addım</p>
               <h2 className="font-display text-2xl font-bold md:text-3xl">Qəbzi WhatsApp ilə bizə göndərin</h2>
@@ -298,7 +370,8 @@ export function Track() {
           <p>Müştəri: {o.customer_name}</p>
           <p>Ünvan: {o.address}{o.apartment ? `, ${o.apartment}` : ''}</p>
           {o.zone_name && <p>Ərazi: {o.zone_name}</p>}
-          <p>Ödəniş: {PAYMENT_LABEL[o.payment] ?? o.payment}</p>
+          <p>Ödəniş: {o.cake ? PAYMENT_STATUS[o.cake.payment_status]?.label : PAYMENT_LABEL[o.payment] ?? o.payment}</p>
+          {o.cake?.date && <p>{o.cake.confirmed_at ? 'Tarix' : 'İstənilən tarix'}: {azDate(o.cake.date)}{o.cake.time ? `, ${o.cake.time}` : ''}</p>}
           {o.notes && <p>Qeyd: {o.notes}</p>}
           <div className="my-3 border-t border-dashed border-ink/30" />
           {o.items.map((it, i) => (
@@ -311,7 +384,7 @@ export function Track() {
           <div className="flex justify-between"><span>Məhsullar</span><span>{money(Number(o.subtotal))}</span></div>
           {Number(o.discount) > 0 && <div className="flex justify-between"><span>Endirim{o.promo_code ? ` (${o.promo_code})` : ''}</span><span>−{money(Number(o.discount))}</span></div>}
           <div className="flex justify-between"><span>Çatdırılma</span><span>{Number(o.delivery_fee) ? money(Number(o.delivery_fee)) : 'Pulsuz'}</span></div>
-          <div className="mt-2 flex justify-between font-sans text-lg font-extrabold"><span>YEKUN</span><span>{money(Number(o.total))}</span></div>
+          <div className="mt-2 flex justify-between font-sans text-lg font-extrabold"><span>{o.cake && !o.cake.confirmed_at ? 'TƏXMİNİ' : 'YEKUN'}</span><span>{money(Number(o.total))}</span></div>
           {o.pieces > 0 && <p className="mt-1 text-[11px] text-ink/60">Cəmi parça: {piecesText(o.pieces, uncounted)}</p>}
           <div className="my-3 border-t border-dashed border-ink/30" />
           <p className="text-center text-[11px]">Təşəkkür edirik! · sushi-banito · +994 51 975 90 38</p>

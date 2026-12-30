@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 import { money, fmtDate, cx } from '@/lib/format';
+import { flowError, PAYMENT_STATUS, type CakePayment } from '@/lib/cake';
 import { Panel, ErrorNote, STATUS, useQuery, isoDay, daysAgo, toCSV, download, type SB } from './shared';
 
 export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name: string }[] }) {
@@ -14,7 +15,7 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
   const [live, setLive] = useState(0);
 
   const q = useQuery<any[]>(async () => {
-    let query = sb.from('orders').select('*, order_items(*)').gte('created_at', `${from}T00:00:00+04:00`).order('created_at', { ascending: false }).limit(500);
+    let query = sb.from('orders').select('*, order_items(*), cake_orders(*)').gte('created_at', `${from}T00:00:00+04:00`).order('created_at', { ascending: false }).limit(500);
     if (to) query = query.lte('created_at', `${to}T23:59:59.999+04:00`);
     if (status === 'active') query = query.in('status', ['new', 'confirmed', 'preparing', 'ready', 'on_the_way']);
     else if (status !== 'all') query = query.eq('status', status);
@@ -45,7 +46,7 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
 
   const update = async (id: string, s: string) => {
     const { error } = await sb.from('orders').update({ status: s }).eq('id', id);
-    if (error) alert(error.message);
+    if (error) alert(flowError(error.message));
     else q.setData((d) => d?.map((o) => (o.id === id ? { ...o, status: s } : o)) ?? d);
   };
 
@@ -55,6 +56,7 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
       toCSV((q.data ?? []).map((o) => ({ nomre: o.order_number, tarix: fmtDate(o.created_at), musteri: o.customer_name, telefon: o.phone, unvan: o.address, erazi: o.zone_name, filial: o.branch_id, status: STATUS[o.status]?.label, mebleg: o.total })))
     );
 
+  const cakeOf = (o: any) => (Array.isArray(o.cake_orders) ? o.cake_orders[0] : o.cake_orders) ?? null;
   const branchName = (id: string) => branches.find((b) => b.id === id)?.name.replace('Sushi Banito – ', '') ?? id;
 
   return (
@@ -90,7 +92,7 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
               <span className="hidden truncate text-ivory-400 md:block">{o.zone_name} · {branchName(o.branch_id)}</span>
               <span className="hidden text-xs text-ivory-400 md:block">{fmtDate(o.created_at)}</span>
               <span className="font-display">{money(Number(o.total))}</span>
-              <span className={cx('justify-self-start rounded-full px-3 py-1 text-xs', STATUS[o.status]?.cls)}>{STATUS[o.status]?.label}</span>
+              <span className="flex flex-wrap gap-1.5"><span className={cx('rounded-full px-3 py-1 text-xs', STATUS[o.status]?.cls)}>{cakeOf(o) && o.status === 'confirmed' ? 'Təsdiqləndi' : STATUS[o.status]?.label}</span>{cakeOf(o) && <span className="rounded-full border border-ivory/20 px-3 py-1 text-xs">Tort: {PAYMENT_STATUS[(cakeOf(o).payment_status ?? 'none') as CakePayment].admin}</span>}</span>
             </button>
             {open === o.id && (
               <div className="grid gap-5 border-t border-ivory/5 p-4 text-sm md:grid-cols-2">
@@ -117,13 +119,14 @@ export function Orders({ sb, branches }: { sb: SB; branches: { id: string; name:
                   <div className="mt-3 space-y-0.5 border-t border-ivory/5 pt-3 text-xs text-ivory-400">
                     <p>Parça: {o.pieces} · Məhsullar: {money(Number(o.subtotal))} · Endirim: {money(Number(o.discount))} · Çatdırılma: {money(Number(o.delivery_fee))}</p>
                   </div>
+                  {cakeOf(o) ? <p className="mt-4 rounded-xl border border-ivory/10 p-3 text-xs text-ivory-200">Bu sifarişdə sushi tort var. Təsdiq, ödəniş və status “Sushi tortları” bölməsində idarə olunur.</p> :
                   <div className="mt-4 flex flex-wrap gap-1.5">
                     {Object.entries(STATUS).map(([k, s]) => (
                       <button key={k} onClick={() => update(o.id, k)} className={cx('rounded-full px-3 py-1.5 text-xs transition', o.status === k ? s.cls : 'border border-ivory/10 text-ivory-400 hover:border-ivory/40')}>
                         {s.label}
                       </button>
                     ))}
-                  </div>
+                  </div>}
                 </div>
               </div>
             )}
